@@ -1,14 +1,8 @@
 import type { Metadata } from "next";
-import { AuthForm } from "../AuthForm";
-import { safeNext } from "../authHelpers";
+import { AuthPage, type SearchParams } from "../AuthPage";
 
 export const metadata: Metadata = { title: "Creează cont · Offline Club" };
 
-export default async function SignupPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const { next } = await searchParams;
-  return <AuthForm mode="signup" next={safeNext(next)} />;
+export default function SignupPage({ searchParams }: { searchParams: SearchParams }) {
+  return <AuthPage mode="signup" searchParams={searchParams} />;
 }
