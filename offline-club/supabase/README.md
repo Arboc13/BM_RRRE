@@ -1,0 +1,39 @@
+# Offline Club – Supabase
+
+Postgres schema, RLS and RPCs for the Offline Club demo. Seed/demo data lives in `seed.sql` (task OC13).
+
+## Migrations
+
+Apply in filename order:
+
+| File | Contents |
+|------|----------|
+| `migrations/20261212000001_core_tables.sql` | `private` schema, profiles, hobbies, user_hobbies, groups, group_members, screen_time_hourly, pairing_codes |
+| `migrations/20261212000002_social_tables.sql` | friend_requests, blocks, activities, activity_participants, impressions, reports, daily_suggestions |
+| `migrations/20261212000003_rls.sql` | RLS on every table, helper functions, `public_profiles` view |
+| `migrations/20261212000004_rpc.sql` | `create_pairing_code`, `submit_screen_time`, `mark_face_verified`, `my_confirm_code`, `confirm_activity_code` |
+
+Schema changes after merge = **new** migration files only. Never edit a migration that has already been applied.
+
+### Option A: Supabase SQL editor
+
+Dashboard → SQL Editor → paste each file in order → Run.
+
+### Option B: Supabase CLI
+
+```bash
+cd offline-club
+supabase init          # only if supabase/config.toml doesn't exist yet
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+## Notes for the app code
+
+- **Other users' profiles:** read `public_profiles` (age, gender, city, social style, `face_verified`, `trust_level`). The `profiles` table only returns your own row. Exact location, birth date, trust score and screen-time data are never exposed to other users.
+- **Screen time** is readable only by its owner. Scoring and the feed (`daily_suggestions` writes) run server-side with the service role key. Never ship that key to the browser or the APK.
+- **Android:** the user calls `create_pairing_code()` on the web, types the 6-char code into the app, and the app calls `submit_screen_time(p_code, p_rows)` with the anon key. Codes are valid for 7 days. Only the top 10 apps per payload are stored.
+- **Face check:** after face-api.js succeeds in the browser call `mark_face_verified()`. No selfie, photo or face descriptor is ever stored.
+- **Activity codes:** `activity_participants.confirm_code` is hidden by column privileges, so select explicit columns from that table (`select=*` fails). Use `my_confirm_code(activity_id)` to show your code and `confirm_activity_code(activity_id, code)` to enter someone else's. The activity becomes `verified` once two participants have confirmed.
+- **Protected columns:** users can't set their own `trust_score`, `face_verified_at`, `suspended` or `baseline_daily_minutes`; a trigger resets them. Write them with the service role.
+- **Impression tags** are slugs (`punctual`, `easy_to_talk`, `good_at_chess`, `good_energy`, `organized`, `friendly`, `good_listener`, `funny`, `respectful`, `helpful`, `team_player`, `open_minded`). They must match `IMPRESSION_TAGS` in `web/lib/trust/impressions.ts` (OC6), which has the Romanian labels.
