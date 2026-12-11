@@ -3,6 +3,7 @@
  * the feed stays the same all day. Response: FeedResponse (see cards.ts). Never returns
  * screen-time numbers, exact coordinates or the numeric trust score.
  */
+import { connection } from 'next/server';
 import { jsonError, withUser } from '@/lib/api/http';
 import { getServiceClient } from '@/lib/supabase/server';
 import { buildCards, picksFromRows, selectPicks, toSuggestionRows, type FeedContext, type FeedResponse } from './cards';
@@ -15,7 +16,7 @@ const respond = (ctx: FeedContext, cards: FeedResponse['cards']) =>
     headers: { 'Cache-Control': 'private, no-store' },
   });
 
-export const GET = withUser(async (_req, { user }) => {
+const handler = withUser(async (_req, { user }) => {
   const db = getServiceClient();
   const ctx = await loadFeedContext(db, user.id, new Date());
   if (ctx === 'incomplete') {
@@ -40,3 +41,9 @@ export const GET = withUser(async (_req, { user }) => {
   }
   return respond(ctx, cards);
 });
+
+/** Per-request only: wait for a real request before withUser reads headers (Cache Components). */
+export async function GET(req: Request, ctx: unknown): Promise<Response> {
+  await connection();
+  return handler(req, ctx);
+}

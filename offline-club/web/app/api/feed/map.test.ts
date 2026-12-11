@@ -53,6 +53,7 @@ describe('hobbyKey / mapGender', () => {
   it('maps DB slugs to template keys', () => {
     expect(hobbyKey('sah')).toBe('sah');
     expect(hobbyKey('board_games')).toBe('board games');
+    expect(hobbyKey('limbi_straine')).toBe('limbi straine');
     expect(hobbyKey('Șah')).toBe('sah');
   });
 
@@ -64,7 +65,9 @@ describe('hobbyKey / mapGender', () => {
 });
 
 describe('isProfileComplete', () => {
-  it('needs a row, birth date, gender and a hobby', () => {
+  it('needs a row, birth date, gender, city and a hobby', () => {
+    expect(isProfileComplete(profile({ city: null }), ['sah'])).toBe(false);
+    expect(isProfileComplete(profile({ city: ' ' }), ['sah'])).toBe(false);
     expect(isProfileComplete(profile(), ['sah'])).toBe(true);
     expect(isProfileComplete(null, ['sah'])).toBe(false);
     expect(isProfileComplete(profile({ birth_date: null }), ['sah'])).toBe(false);
@@ -85,8 +88,8 @@ describe('summarizeUsage', () => {
     expect(s.dailyMinutesNow).toBe(65);
   });
 
-  it('ignores rows outside the last 7 days (today included)', () => {
-    const rows = [st('a', TIKTOK, '2026-12-05', 10, 60), st('a', TIKTOK, '2026-12-06', 10, 30), st('a', TIKTOK, '2026-12-13', 10, 60)];
+  it('ignores rows outside the 7 days before today plus today', () => {
+    const rows = [st('a', TIKTOK, '2026-12-04', 10, 60), st('a', TIKTOK, '2026-12-05', 10, 30), st('a', TIKTOK, '2026-12-13', 10, 60)];
     const s = summarizeUsage(rows, today).get('a')!;
     expect(s.usage[TIKTOK][10]).toBe(30);
     expect(s.dailyMinutesNow).toBe(30);

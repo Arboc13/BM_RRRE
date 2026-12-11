@@ -80,16 +80,17 @@ export const hobbyKey = (slug: string): string => normalizeHobby(slug.replace(/_
 
 export const mapGender = (g: ProfileRow['gender']): Gender => (g === 'M' ? 'male' : g === 'F' ? 'female' : 'other');
 
-/** The feed needs a birth date, a gender and at least one hobby. */
+/** Same rule as onboarding (OC4): birth date, gender, city and at least one hobby. */
 export const isProfileComplete = (row: ProfileRow | null, hobbies: string[]): row is ProfileRow =>
-  !!row && !!row.birth_date && !!row.gender && hobbies.length > 0;
+  !!row && !!row.birth_date && !!row.gender && !!row.city?.trim() && hobbies.length > 0;
 
 /**
- * Hourly profile per user: average minutes per app per hour over the last 7 days (today included),
+ * Hourly profile per user: average minutes per app per hour over the 7 days before today plus today
+ * (the Android app uploads full past days; today may be partial),
  * divided by the number of days that actually have data, top 10 apps only.
  */
 export function summarizeUsage(rows: ScreenTimeRow[], today: string): Map<string, UsageSummary> {
-  const from = addDays(today, -(USAGE_WINDOW_DAYS - 1));
+  const from = addDays(today, -USAGE_WINDOW_DAYS);
   const perUser = new Map<string, { days: Set<string>; apps: Map<string, number[]> }>();
   for (const r of rows) {
     const day = r.day.slice(0, 10);

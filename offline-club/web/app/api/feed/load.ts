@@ -79,7 +79,7 @@ export type LoadResult = FeedContext | 'incomplete' | 'suspended';
 
 export async function loadFeedContext(db: SupabaseClient, userId: string, now: Date): Promise<LoadResult> {
   const day = feedDay(now);
-  const from = addDays(day, -(USAGE_WINDOW_DAYS - 1));
+  const from = addDays(day, -USAGE_WINDOW_DAYS);
 
   const [viewerRow, hobbies, userHobbies, profiles, groups, members, screenTime, requests, blocks, impressions, metWith] =
     await Promise.all([
