@@ -162,16 +162,18 @@ create table public.impressions (
   tags        text[] not null check (
                 cardinality(tags) between 1 and 3
                 and tags <@ array[
-                  'punctual',        -- punctual
-                  'easy_to_talk',    -- usor de vorbit cu el/ea
-                  'friendly',        -- prietenos
-                  'funny',           -- amuzant
-                  'good_listener',   -- stie sa asculte
-                  'great_energy',    -- energie buna
-                  'well_organized',  -- organizat
-                  'helpful',         -- sare in ajutor
-                  'good_teacher',    -- explica bine
-                  'skilled'          -- bun la activitatea respectiva (ex.: bun la sah)
+                  'punctual',       -- punctual
+                  'easy_to_talk',   -- ușor de vorbit cu el/ea
+                  'good_at_chess',  -- bun la șah
+                  'good_energy',    -- energie bună
+                  'organized',      -- organizat
+                  'friendly',       -- prietenos
+                  'good_listener',  -- ascultă cu atenție
+                  'funny',          -- cu umor
+                  'respectful',     -- respectuos
+                  'helpful',        -- săritor
+                  'team_player',    -- bun coechipier
+                  'open_minded'     -- deschis la idei noi
                 ]::text[]
               ),
   created_at  timestamptz not null default now(),
