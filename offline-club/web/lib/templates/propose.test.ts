@@ -12,7 +12,7 @@ function input(overrides: Partial<ProposeInput> = {}): ProposeInput {
   return {
     sharedHobbies: [],
     sharedAppCategories: [],
-    socialStyle: 'ambivert',
+    socialStyle: 'middle',
     kind: 'person',
     isFirstMeetingWithThisPerson: false,
     sharedTemptationStartHour: null,

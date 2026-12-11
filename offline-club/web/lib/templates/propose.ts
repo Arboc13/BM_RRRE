@@ -12,7 +12,7 @@ import {
 } from './catalog';
 import { formatSlotRo, nextOccurrenceOfHour, normalizeHour } from './format';
 
-export type SocialStyle = 'introvert' | 'ambivert' | 'extrovert';
+export type SocialStyle = 'introvert' | 'middle' | 'extrovert';
 export type ProposalKind = 'person' | 'group';
 
 export interface ProposeInput {
