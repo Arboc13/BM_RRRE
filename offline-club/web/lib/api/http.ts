@@ -3,6 +3,7 @@
  * Success: the payload itself. Failure: `{ error: { code, message } }` with a Romanian message
  * that the UI can show as-is.
  */
+import { connection } from "next/server";
 import { getRequestUser, type RequestUser } from "@/lib/supabase/server";
 
 export interface ApiError {
@@ -31,6 +32,9 @@ export function withUser<Ctx = unknown>(
   handler: (req: Request, auth: RequestUser, ctx: Ctx) => Promise<Response>,
 ): (req: Request, ctx: Ctx) => Promise<Response> {
   return async (req, ctx) => {
+    // Mark the route as dynamic before anything can throw: under Cache Components, Next's
+    // prerender bail-out must propagate, not be caught (and logged) by the try blocks below.
+    await connection();
     let auth: RequestUser | null;
     try {
       auth = await getRequestUser(req);
