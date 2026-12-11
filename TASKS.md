@@ -36,3 +36,4 @@ Bonus tasks (OC16–OC19): don't claim before OC9–OC12 are `done`.
 | OC17 | Bonus: temptation-window notification (button in the demo) | | open | | `offline-club/web/app/api/nudge/` | Bonus. Only for users with more than 4h/day. |
 | OC18 | Bonus: liveness check (blink / head turn) on selfie | | open | | `offline-club/web/app/verify/liveness/` | Bonus. Coordinate with OC8 owner. |
 | OC19 | Bonus: iPhone screenshot import (Tesseract.js OCR or manual entry) | | open | | `offline-club/web/app/import/` | Bonus. Tesseract.js needs dependency approval. |
+| OC20 | Demo page `/demo`: Ana's 10 daily suggestions from fake data, with scores (H/T/P/I/D), trust levels and proposed activities, no Supabase needed | Vasile | claimed | vasile/OC20-demo-page | `offline-club/web/app/demo/**`, `offline-club/web/lib/demo/**` | Stacked on OC1, OC5, OC6, OC10 until they merge. For the mentors' review. |
