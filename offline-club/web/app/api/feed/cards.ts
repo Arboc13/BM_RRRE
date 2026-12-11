@@ -35,6 +35,8 @@ export interface FeedProposal {
   publicPlaceOnly: boolean;
   lateNightRestricted: boolean;
   maxGroupSize: number | null;
+  /** Set when a person card was moved earlier to avoid the after-22:00 rule. */
+  note: string | null;
 }
 
 export interface FeedCard {
@@ -218,7 +220,16 @@ export function picksFromRows(ctx: FeedContext, rows: SuggestionRow[]): Pick[] {
   return out;
 }
 
-function toFeedProposal(p: Proposal, storedKey: string | null | undefined, toInstant: (d: Date) => Date): FeedProposal {
+/** Last start hour before the late-night rule (>= 22:00 with someone new: group/online only). */
+export const LAST_PERSON_SLOT_HOUR = 21;
+export const MOVED_EARLIER_NOTE = 'Mutat la 21:00: după 22:00, cu cineva nou, propunem doar activități de grup sau online.';
+
+function toFeedProposal(
+  p: Proposal,
+  storedKey: string | null | undefined,
+  toInstant: (d: Date) => Date,
+  note: string | null = null,
+): FeedProposal {
   let template = p.template;
   let pitchRo = p.pitchRo;
   if (storedKey && storedKey !== template.key) {
@@ -241,6 +252,7 @@ function toFeedProposal(p: Proposal, storedKey: string | null | undefined, toIns
     publicPlaceOnly: p.publicPlaceOnly,
     lateNightRestricted: p.lateNightRestricted,
     maxGroupSize: p.maxGroupSize,
+    note,
   };
 }
 
@@ -252,14 +264,20 @@ export function buildCard(ctx: FeedContext, pick: Pick, rank: number): FeedCard 
   const clock = bucharestClock(ctx.now);
   const style = viewer.socialStyle ?? 'middle';
   const hobbyLabel = (k: string) => ctx.hobbyNames.get(k) ?? k;
-  const propose = (kind: CardKind, hobbies: string[], usage: HourlyProfile | null, firstMeeting: boolean) =>
+  const propose = (
+    kind: CardKind,
+    hobbies: string[],
+    usage: HourlyProfile | null,
+    firstMeeting: boolean,
+    hour: number | null = sharedTemptationWindow(viewer.usage, usage),
+  ) =>
     proposeActivity({
       sharedHobbies: shared(viewer.hobbies, hobbies),
       sharedAppCategories: sharedCategories(Object.keys(viewer.usage ?? {}), Object.keys(usage ?? {})),
       socialStyle: style,
       kind,
       isFirstMeetingWithThisPerson: firstMeeting,
-      sharedTemptationStartHour: sharedTemptationWindow(viewer.usage, usage),
+      sharedTemptationStartHour: hour,
       now: clock.local,
     });
   const base = { rank, kind: pick.kind, score: round4(pick.score), components: pick.components };
@@ -268,7 +286,15 @@ export function buildCard(ctx: FeedContext, pick: Pick, rank: number): FeedCard 
     const entry = ctx.people.get(pick.id);
     if (!entry) return null;
     const { row, candidate: c } = entry;
-    const proposal = propose('person', c.hobbies, c.usage, !ctx.metWith.has(c.id));
+    const firstMeeting = !ctx.metWith.has(c.id);
+    let proposal = propose('person', c.hobbies, c.usage, firstMeeting);
+    let note: string | null = null;
+    if (proposal.lateNightRestricted) {
+      // POST /api/activity (OC11) refuses 1:1 first meetings after 22:00 unless online-friendly,
+      // so a person card moves to the last slot before the late-night rule instead.
+      proposal = propose('person', c.hobbies, c.usage, firstMeeting, LAST_PERSON_SLOT_HOUR);
+      note = MOVED_EARLIER_NOTE;
+    }
     return {
       ...base,
       targetUserId: c.id,
@@ -282,7 +308,7 @@ export function buildCard(ctx: FeedContext, pick: Pick, rank: number): FeedCard 
         { usage: viewer.usage, shareHabits: ctx.viewerRow.share_habits },
         { usage: c.usage, shareHabits: row.share_habits, gender: c.gender },
       ),
-      proposal: toFeedProposal(proposal, pick.templateKey, clock.toInstant),
+      proposal: toFeedProposal(proposal, pick.templateKey, clock.toInstant, note),
     };
   }
 

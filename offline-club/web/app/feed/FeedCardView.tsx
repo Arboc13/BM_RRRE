@@ -132,6 +132,7 @@ export default function FeedCardView({ card }: { card: FeedCard }) {
       <div className="mt-3 rounded-xl bg-green-50 p-3 text-sm text-green-950 ring-1 ring-green-100">
         <p className="font-medium">{proposal.pitchRo}</p>
         {proposal.description && <p className="mt-1 text-xs text-green-900/70">{proposal.description}</p>}
+        {proposal.note && <p className="mt-1 text-xs text-green-900/80">🕘 {proposal.note}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
           {proposal.publicPlaceOnly && <span className="rounded bg-white/70 px-1.5 py-0.5">🛡 prima întâlnire doar într-un loc public</span>}
           {proposal.lateNightRestricted && (

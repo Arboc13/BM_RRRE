@@ -3,6 +3,7 @@ import type { HourlyProfile } from '@/lib/scoring';
 import {
   buildCards,
   daySeed,
+  MOVED_EARLIER_NOTE,
   mergeUsage,
   picksFromRows,
   selectPicks,
@@ -148,11 +149,14 @@ describe('selectPicks / buildCards', () => {
       habit: 'Și el stă pe TikTok seara, 22–00',
     });
     expect(bogdan.proposal.publicPlaceOnly).toBe(true);
-    // Shared window 22:00 with someone new: late-night rule applies.
-    expect(bogdan.proposal.lateNightRestricted).toBe(true);
-    expect(bogdan.proposal.startsAt).toBe('2026-12-12T20:00:00.000Z');
+    // Shared window 22:00 with someone new: moved to 21:00 instead of the late-night group/online variant.
+    expect(bogdan.proposal.lateNightRestricted).toBe(false);
+    expect(bogdan.proposal.suggestedKind).toBe('person');
+    expect(bogdan.proposal.format).toBe('in-person');
+    expect(bogdan.proposal.startsAt).toBe('2026-12-12T19:00:00.000Z');
     expect(bogdan.proposal.templateKey).toBeTruthy();
-    expect(bogdan.proposal.pitchRo).toContain('22:00');
+    expect(bogdan.proposal.pitchRo).toContain('21:00');
+    expect(bogdan.proposal.note).toBe(MOVED_EARLIER_NOTE);
 
     // Diana did not opt in to share habits.
     expect(cards.find((c) => c.targetUserId === 'diana')!.habit).toBeNull();
@@ -160,7 +164,11 @@ describe('selectPicks / buildCards', () => {
     // Cristi already met Ana in a verified activity: not a first meeting.
     expect(cards.find((c) => c.targetUserId === 'cristi')!.proposal.publicPlaceOnly).toBe(false);
 
+    // Cristi (not a first meeting) keeps his window without a note.
+    expect(cards.find((c) => c.targetUserId === 'cristi')!.proposal.note).toBeNull();
+
     const group = cards.find((c) => c.kind === 'group')!;
+    expect(group.proposal.note).toBeNull();
     expect(group).toMatchObject({ groupId: 'g-sah', name: 'Șah la cafenea', subtitle: '1/4 membri · doar femei · liniștit', habit: null });
     expect(group.trustLevel).toBe('Membru de bază');
   });
