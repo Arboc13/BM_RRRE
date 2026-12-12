@@ -6,7 +6,8 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   const { data } = await getSupabaseBrowserClient().auth.getSession();
   const headers = new Headers(init.headers);
   if (data.session) headers.set("Authorization", `Bearer ${data.session.access_token}`);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  // Only JSON strings; FormData/Blob/URLSearchParams get their Content-Type from fetch itself.
+  if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   return fetch(input, { ...init, headers });
 }
 

@@ -8,6 +8,8 @@ import {
   hoursSince,
   isStale,
   localDay,
+  msUntilExpiry,
+  pollIntervalMs,
   type PairingCodeRow,
 } from "./status";
 
@@ -77,5 +79,25 @@ describe("formatting", () => {
 
   it("uses the local day, like the phone", () => {
     expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+});
+
+describe("pollIntervalMs", () => {
+  it("polls every 15 s while waiting for a phone and every 60 s once connected", () => {
+    expect(pollIntervalMs(false)).toBe(15_000);
+    expect(pollIntervalMs(true)).toBe(60_000);
+  });
+});
+
+describe("msUntilExpiry", () => {
+  it("counts down to the expiry and never goes negative", () => {
+    const c = code("AAAAAA", NOW, new Date(NOW.getTime() + 90_000));
+    expect(msUntilExpiry(c.expires_at, NOW)).toBe(90_000);
+    expect(msUntilExpiry(c.expires_at, new Date(NOW.getTime() + 120_000))).toBe(0);
+  });
+
+  it("caps far-away expiries so setTimeout doesn't overflow", () => {
+    const c = code("AAAAAA", NOW, new Date(2030, 0, 1));
+    expect(msUntilExpiry(c.expires_at, NOW)).toBe(2_147_483_647);
   });
 });
