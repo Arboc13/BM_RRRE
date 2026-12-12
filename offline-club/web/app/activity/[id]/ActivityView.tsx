@@ -335,7 +335,7 @@ function Flow({
             Tu nu ai confirmat încă cu un cod. Dacă ai fost acolo, introdu codul cuiva cât timp fereastra e deschisă.
           </p>
         )}
-        {card.i_joined && (
+        {card.i_joined && mine?.confirmed_at && !mine.no_show && (
           <Link href={`/impressions/${card.id}`} className={`${primaryButton} mt-2 w-auto self-start`}>
             Lasă impresii și adaugă prieteni
           </Link>
