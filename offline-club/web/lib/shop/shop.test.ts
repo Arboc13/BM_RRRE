@@ -12,8 +12,10 @@ import {
   itemAction,
   lookFromItems,
   lookFromOutfits,
+  furFiles,
+  layersFor,
   previewLook,
-  spritesFor,
+  type FurId,
   type ShopItem,
 } from ".";
 
@@ -73,20 +75,54 @@ describe("art", () => {
     }
   });
 
+  const furs = ITEM_IDS.filter((id): id is FurId => id.startsWith("fur-"));
+  const file = (src: string) => src.replace("/brand/hamster/", "");
+
+  it("every fur has a silhouette and a paw the size of the fur", () => {
+    for (const id of furs) {
+      const fur = size(`${id}.webp`);
+      for (const src of Object.values(furFiles(id))) expect(size(file(src)), src).toEqual(fur);
+    }
+  });
+
   it("ships no image that nothing uses", () => {
-    const used = new Set(ITEM_IDS.flatMap((id) => ART[id].map((s) => s.src.replace("/brand/hamster/", ""))));
+    const used = new Set([
+      ...ITEM_IDS.flatMap((id) => ART[id].map((s) => file(s.src))),
+      ...furs.flatMap((id) => Object.values(furFiles(id)).map(file)),
+    ]);
     expect(readdirSync(dir).filter((f) => !used.has(f))).toEqual([]);
   });
 
-  it("draws capes behind the hamster and hats on top", () => {
-    const srcs = spritesFor({ fur: "fur-panda", hat: "hat-crown", back: "back-hero-cape", feet: "feet-bunny" }).map((s) => s.src);
-    expect(srcs).toEqual([
-      "/brand/hamster/back-hero-cape.webp",
-      "/brand/hamster/fur-panda.webp",
-      "/brand/hamster/feet-bunny-left.webp",
-      "/brand/hamster/feet-bunny-right.webp",
-      "/brand/hamster/hat-crown.webp",
+  it("draws capes behind the hamster, clothes on it with the paw in front, hats on top", () => {
+    const layers = layersFor({ fur: "fur-panda", hat: "hat-crown", back: "back-hero-cape", body: "body-hoodie", feet: "feet-bunny" });
+    expect(layers.map((l) => file(l.src))).toEqual([
+      "back-hero-cape.webp",
+      "fur-panda.webp",
+      "body-hoodie.webp",
+      "fur-panda-paw.webp",
+      "feet-bunny-left.webp",
+      "feet-bunny-right.webp",
+      "hat-crown.webp",
     ]);
+    const fur = layers[1];
+    expect(layers[2].mask).toEqual({ src: "/brand/hamster/fur-panda-mask.webp", left: fur.left, top: fur.top, width: fur.width, height: fur.height });
+    expect(layers.filter((l) => l.mask)).toHaveLength(1);
+  });
+
+  it("uses the golden fur when none is worn, and adds the paw only over clothes", () => {
+    expect(layersFor({}).map((l) => file(l.src))).toEqual(["fur-golden.webp"]);
+    expect(layersFor({ body: "body-jersey" }).map((l) => file(l.src))).toEqual(["fur-golden.webp", "body-jersey.webp", "fur-golden-paw.webp"]);
+  });
+
+  it("keeps clothes, hats and the rest inside the avatar box", () => {
+    for (const id of ITEM_IDS) {
+      for (const s of ART[id]) {
+        expect(s.x - s.w / 2, id).toBeGreaterThanOrEqual(-2);
+        expect(s.x + s.w / 2, id).toBeLessThanOrEqual(102);
+        expect(s.y - s.h / 2, id).toBeGreaterThanOrEqual(-2);
+        expect(s.y + s.h / 2, id).toBeLessThanOrEqual(102);
+      }
+    }
   });
 });
 
