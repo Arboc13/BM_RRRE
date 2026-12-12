@@ -1,7 +1,7 @@
 -- Offline Club (OC50): the hamster shop. Cosmetic only, paid with the points from OC49.
 --
---   hamster_items          the catalog: fur colours, hats, glasses, headphones, scarf, bow, and
---                          badges that are earned offline and can never be bought
+--   hamster_items          the catalog: furs, clothes, hats, glasses, things for the neck, the back,
+--                          the paw and the feet; three of them are earned offline, never bought
 --   hamster_outfits        what each hamster wears, one item per slot; everyone signed in sees it
 --   point_events           + reason 'shop_purchase' (negative amount, ref = item id, once per item)
 --   hamster_shop           view: the catalog with owned / worn for the signed-in user
@@ -9,7 +9,8 @@
 --                          spending more than the balance
 --   set_hamster_item()     puts an owned item on, or takes a slot off (null)
 --
--- Item ids must match web/lib/shop/catalog.ts (the drawings are in app/magazin/HamsterAvatar.tsx).
+-- Item ids must match web/lib/shop/catalog.ts. The art is cut from the team's skin sheet
+-- (web/public/brand/hamster, placed by web/lib/shop/art.ts).
 -- Model: app/demo2/Shop.tsx and lib/demo2/hamster.ts (OC29).
 
 -- ---------------------------------------------------------------------------
@@ -17,7 +18,7 @@
 -- ---------------------------------------------------------------------------
 create table public.hamster_items (
   id     text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
-  slot   text not null check (slot in ('fur', 'hat', 'eyes', 'ears', 'neck', 'badge')),
+  slot   text not null check (slot in ('fur', 'body', 'hat', 'eyes', 'neck', 'back', 'hand', 'ears', 'feet')),
   name   text not null check (char_length(name) between 1 and 60),
   price  integer not null check (price >= 0),
   -- Earned, not bought (see private.owns_hamster_item):
@@ -32,21 +33,59 @@ comment on table public.hamster_items is
   'Hamster shop catalog. Cosmetic only. Items with an unlock rule are earned offline, never sold.';
 
 insert into public.hamster_items (id, slot, name, price, unlock, sort) values
-  ('fur-golden',      'fur',   'Blană aurie',        0, null, 10),
-  ('fur-chocolate',   'fur',   'Blană ciocolatie',  40, null, 11),
-  ('fur-snow',        'fur',   'Blană albă',        40, null, 12),
-  ('fur-grey',        'fur',   'Blană gri',         40, null, 13),
-  ('hat-beanie',      'hat',   'Căciulă',           60, null, 20),
-  ('hat-sun',         'hat',   'Pălărie de soare',  80, null, 21),
-  ('hat-flowers',     'hat',   'Coroniță de flori', 70, null, 22),
-  ('eyes-round',      'eyes',  'Ochelari rotunzi',  50, null, 30),
-  ('eyes-sun',        'eyes',  'Ochelari de soare', 70, null, 31),
-  ('ears-headphones', 'ears',  'Căști',             90, null, 40),
-  ('neck-scarf',      'neck',  'Eșarfă',            40, null, 50),
-  ('neck-bow',        'neck',  'Papion',            50, null, 51),
-  ('badge-first',     'badge', 'Prima ieșire',       0, 'first_outing', 60),
-  ('badge-friends',   'badge', 'Cinci oameni noi',   0, 'met_5',        61),
-  ('badge-weeks',     'badge', 'Patru săptămâni',    0, 'weeks_4',      62);
+  ('fur-golden',        'fur',  'Blană aurie',             0, null,           101),
+  ('fur-chocolate',     'fur',  'Blană ciocolatie',       40, null,           102),
+  ('fur-snow',          'fur',  'Blană albă',             40, null,           103),
+  ('fur-grey',          'fur',  'Blană gri',              40, null,           104),
+  ('fur-honey',         'fur',  'Blană de miere',         60, null,           105),
+  ('fur-lilac',         'fur',  'Blană liliachie',        80, null,           106),
+  ('fur-panda',         'fur',  'Blană de panda',        120, null,           107),
+  ('body-paw-tee',      'body', 'Tricou cu lăbuță',       40, null,           201),
+  ('body-shirt',        'body', 'Cămașă albastră',        50, null,           202),
+  ('body-bathrobe',     'body', 'Halat de baie',          50, null,           203),
+  ('body-jersey',       'body', 'Tricou de echipă',       60, null,           204),
+  ('body-hawaii',       'body', 'Cămașă hawaiiană',       60, null,           205),
+  ('body-hoodie',       'body', 'Hanorac verde',          70, null,           206),
+  ('body-snow-sweater', 'body', 'Pulover cu fulg',        70, null,           207),
+  ('body-overalls',     'body', 'Salopetă',               70, null,           208),
+  ('body-sailor',       'body', 'Bluză de marinar',       70, null,           209),
+  ('body-raincoat',     'body', 'Impermeabil galben',     80, null,           210),
+  ('body-nordic',       'body', 'Pulover nordic',         80, null,           211),
+  ('body-dress',        'body', 'Rochiță cu buline',      80, null,           212),
+  ('body-chef',         'body', 'Halat de bucătar',       90, null,           213),
+  ('body-elf',          'body', 'Costum de spiriduș',    100, null,           214),
+  ('body-bee',          'body', 'Costum de albină',      110, null,           215),
+  ('body-tuxedo',       'body', 'Smoching',              120, null,           216),
+  ('hat-party',         'hat',  'Coif de petrecere',      40, null,           301),
+  ('hat-beanie',        'hat',  'Căciulă',                60, null,           302),
+  ('hat-flowers',       'hat',  'Coroniță de flori',      70, null,           303),
+  ('hat-chef',          'hat',  'Bonetă de bucătar',      70, null,           304),
+  ('hat-helmet',        'hat',  'Cască de bicicletă',     80, null,           305),
+  ('hat-antlers',       'hat',  'Coarne de ren',          80, null,           306),
+  ('hat-witch',         'hat',  'Pălărie de vrăjitor',    90, null,           307),
+  ('hat-halo',          'hat',  'Aureolă',                90, null,           308),
+  ('hat-horns',         'hat',  'Cornițe',                90, null,           309),
+  ('hat-top',           'hat',  'Joben',                 100, null,           310),
+  ('hat-crown',         'hat',  'Coroană',                 0, 'weeks_4',      311),
+  ('eyes-sun',          'eyes', 'Ochelari de soare',      70, null,           401),
+  ('eyes-stars',        'eyes', 'Ochelari-stea',          80, null,           402),
+  ('eyes-monocle',      'eyes', 'Monoclu',                90, null,           403),
+  ('eyes-hearts',       'eyes', 'Ochelari cu inimioare',   0, 'met_5',        404),
+  ('neck-scarf',        'neck', 'Fular în dungi',         40, null,           501),
+  ('neck-bandana',      'neck', 'Bandană',                40, null,           502),
+  ('neck-bow',          'neck', 'Papion',                 50, null,           503),
+  ('neck-tie',          'neck', 'Cravată',                50, null,           504),
+  ('back-hiking',       'back', 'Rucsac de drumeție',     80, null,           601),
+  ('back-purple-cape',  'back', 'Pelerină mov',           90, null,           602),
+  ('back-hero-cape',    'back', 'Pelerină de erou',      100, null,           603),
+  ('back-wizard',       'back', 'Mantie de vrăjitor',    110, null,           604),
+  ('back-explorer',     'back', 'Rucsac de explorator',    0, 'first_outing', 605),
+  ('hand-lollipop',     'hand', 'Acadea',                 30, null,           701),
+  ('hand-candy-cane',   'hand', 'Baston de bomboană',     40, null,           702),
+  ('hand-pumpkin',      'hand', 'Dovleac',                60, null,           703),
+  ('hand-snow-globe',   'hand', 'Glob cu zăpadă',         70, null,           704),
+  ('ears-headphones',   'ears', 'Căști',                  90, null,           801),
+  ('feet-bunny',        'feet', 'Papuci iepuraș',         60, null,           901);
 
 alter table public.hamster_items enable row level security;
 create policy hamster_items_select_all on public.hamster_items
@@ -67,7 +106,7 @@ alter table public.point_events add constraint point_events_amount_check
   check (amount <> 0 and (reason = 'shop_purchase') = (amount < 0));
 
 -- ---------------------------------------------------------------------------
--- owns_hamster_item: free items, bought items, and badges whose rule is met.
+-- owns_hamster_item: free items, bought items, and earned items whose rule is met.
 -- ---------------------------------------------------------------------------
 create or replace function private.owns_hamster_item(p_user uuid, p_item text)
 returns boolean
@@ -195,7 +234,7 @@ begin
     raise exception 'Obiectul nu există.';
   end if;
   if v_item.unlock is not null then
-    raise exception 'Insignele nu se cumpără: se câștigă offline.';
+    raise exception 'Asta nu se cumpără: se câștigă offline.';
   end if;
   if private.owns_hamster_item(v_user, p_item) then
     raise exception 'Îl ai deja.';
@@ -234,7 +273,7 @@ begin
   if v_user is null then
     raise exception 'not authenticated' using errcode = '28000';
   end if;
-  if p_slot not in ('fur', 'hat', 'eyes', 'ears', 'neck', 'badge') then
+  if p_slot not in ('fur', 'body', 'hat', 'eyes', 'neck', 'back', 'hand', 'ears', 'feet') then
     raise exception 'Locul ăsta nu există.';
   end if;
 

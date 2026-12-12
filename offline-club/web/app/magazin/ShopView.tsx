@@ -133,7 +133,7 @@ function Shop({ initialItems, initialBalance }: { initialItems: ShopItem[]; init
 
       <div className="flex min-w-0 flex-col gap-6">
         <PageTitle eyebrow="Magazinul hamsterului" title="Îmbracă-ți hamsterul">
-          Doar cosmetice: nimic de aici nu schimbă ce îți propunem. Insignele nu se cumpără, se câștigă offline.
+          Doar cosmetice: nimic de aici nu schimbă ce îți propunem. Câteva lucruri nu se cumpără: se câștigă offline.
         </PageTitle>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={message.ok ? alertInfo : alertError}>

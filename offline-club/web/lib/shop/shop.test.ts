@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  ART,
   DEFAULT_FUR,
-  FUR_COLORS,
   ITEM_IDS,
   SLOTS,
   applyPurchase,
@@ -13,6 +13,7 @@ import {
   lookFromItems,
   lookFromOutfits,
   previewLook,
+  spritesFor,
   type ShopItem,
 } from ".";
 
@@ -30,9 +31,9 @@ const catalog = (): ShopItem[] => [
   item({ id: "fur-golden", slot: "fur", price: 0, owned: true, worn: true, sort: 10 }),
   item({ id: "fur-snow", slot: "fur", price: 40, sort: 12 }),
   item({ id: "hat-beanie", slot: "hat", price: 60, owned: true, worn: true, sort: 20 }),
-  item({ id: "hat-sun", slot: "hat", price: 80, sort: 21 }),
+  item({ id: "hat-top", slot: "hat", price: 80, sort: 21 }),
   item({ id: "neck-bow", slot: "neck", price: 50, owned: true, sort: 51 }),
-  item({ id: "badge-first", slot: "badge", price: 0, unlock: "first_outing", sort: 60 }),
+  item({ id: "back-explorer", slot: "back", price: 0, unlock: "first_outing", sort: 60 }),
 ];
 
 describe("catalog", () => {
@@ -46,14 +47,46 @@ describe("catalog", () => {
     }
   });
 
-  it("has a colour for every fur", () => {
-    for (const id of ITEM_IDS.filter((i) => i.startsWith("fur-"))) expect(FUR_COLORS[id as keyof typeof FUR_COLORS]).toMatch(/^#/);
+  it("knows its own ids", () => {
+    expect(isItemId("hat-top")).toBe(true);
+    expect(isItemId("hat-sun")).toBe(false);
     expect(DEFAULT_FUR).toBe("fur-golden");
   });
+});
 
-  it("knows its own ids", () => {
-    expect(isItemId("hat-sun")).toBe(true);
-    expect(isItemId("hat-crown")).toBe(false);
+describe("art", () => {
+  const dir = new URL("../../public/brand/hamster/", import.meta.url);
+  /** Width and height of a WebP with alpha (VP8X header). */
+  const size = (file: string) => {
+    const b = readFileSync(new URL(file, dir));
+    expect(b.toString("ascii", 12, 16), file).toBe("VP8X");
+    return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+  };
+
+  it("every item has sprites whose files exist, with the right proportions", () => {
+    for (const id of ITEM_IDS) {
+      expect(ART[id].length, id).toBeGreaterThan(0);
+      for (const s of ART[id]) {
+        const { w, h } = size(s.src.replace("/brand/hamster/", ""));
+        expect(Math.abs(h / w - s.aspect), s.src).toBeLessThan(0.002);
+      }
+    }
+  });
+
+  it("ships no image that nothing uses", () => {
+    const used = new Set(ITEM_IDS.flatMap((id) => ART[id].map((s) => s.src.replace("/brand/hamster/", ""))));
+    expect(readdirSync(dir).filter((f) => !used.has(f))).toEqual([]);
+  });
+
+  it("draws capes behind the hamster and hats on top", () => {
+    const srcs = spritesFor({ fur: "fur-panda", hat: "hat-crown", back: "back-hero-cape", feet: "feet-bunny" }).map((s) => s.src);
+    expect(srcs).toEqual([
+      "/brand/hamster/back-hero-cape.webp",
+      "/brand/hamster/fur-panda.webp",
+      "/brand/hamster/feet-bunny-left.webp",
+      "/brand/hamster/feet-bunny-right.webp",
+      "/brand/hamster/hat-crown.webp",
+    ]);
   });
 });
 
@@ -68,21 +101,21 @@ describe("looks", () => {
   });
 
   it("ignores rows it cannot draw", () => {
-    expect(lookFromOutfits([{ slot: "hat", item_id: "hat-crown" }, { slot: "tail", item_id: "hat-sun" }])).toEqual({
+    expect(lookFromOutfits([{ slot: "hat", item_id: "hat-sun" }, { slot: "tail", item_id: "hat-top" }])).toEqual({
       fur: "fur-golden",
     });
   });
 
   it("previews an item on top of the current look", () => {
-    expect(previewLook({ fur: "fur-golden", hat: "hat-beanie" }, item({ id: "hat-sun", slot: "hat" }))).toEqual({
+    expect(previewLook({ fur: "fur-golden", hat: "hat-beanie" }, item({ id: "hat-top", slot: "hat" }))).toEqual({
       fur: "fur-golden",
-      hat: "hat-sun",
+      hat: "hat-top",
     });
   });
 });
 
 describe("itemAction", () => {
-  const [golden, snow, beanie, sun, bow, badge] = catalog();
+  const [golden, snow, beanie, top, bow, backpack] = catalog();
 
   it("worn items can be taken off, except the fur", () => {
     expect(itemAction(beanie, 0)).toEqual({ kind: "worn", canTakeOff: true });
@@ -94,20 +127,20 @@ describe("itemAction", () => {
   });
 
   it("says how many bănuți are missing", () => {
-    expect(itemAction(sun, 100)).toEqual({ kind: "buy", affordable: true, missing: 0 });
+    expect(itemAction(top, 100)).toEqual({ kind: "buy", affordable: true, missing: 0 });
     expect(itemAction(snow, 25)).toEqual({ kind: "buy", affordable: false, missing: 15 });
   });
 
   it("earned items are never for sale", () => {
-    expect(itemAction(badge, 1000)).toEqual({ kind: "locked", hint: "După prima activitate verificată" });
-    expect(itemAction({ ...badge, owned: true }, 0)).toEqual({ kind: "wear" });
+    expect(itemAction(backpack, 1000)).toEqual({ kind: "locked", hint: "După prima activitate verificată" });
+    expect(itemAction({ ...backpack, owned: true }, 0)).toEqual({ kind: "wear" });
   });
 });
 
 describe("applyPurchase and applyWear", () => {
   it("a purchase owns and wears the item, and takes off the old one in that slot", () => {
-    const next = applyPurchase(catalog(), "hat-sun");
-    expect(next.find((i) => i.id === "hat-sun")).toMatchObject({ owned: true, worn: true });
+    const next = applyPurchase(catalog(), "hat-top");
+    expect(next.find((i) => i.id === "hat-top")).toMatchObject({ owned: true, worn: true });
     expect(next.find((i) => i.id === "hat-beanie")).toMatchObject({ owned: true, worn: false });
     expect(next.find((i) => i.id === "fur-golden")).toMatchObject({ worn: true });
   });
@@ -131,9 +164,9 @@ describe("applyPurchase and applyWear", () => {
 describe("groupBySlot", () => {
   it("follows the slot order, sorts items and skips empty slots", () => {
     const groups = groupBySlot([...catalog()].reverse());
-    expect(groups.map((g) => g.slot)).toEqual(["fur", "hat", "neck", "badge"]);
+    expect(groups.map((g) => g.slot)).toEqual(["fur", "hat", "neck", "back"]);
     expect(groups[0].items.map((i) => i.id)).toEqual(["fur-golden", "fur-snow"]);
     expect(groups[0].label).toBe("Blană");
-    expect(SLOTS).toHaveLength(6);
+    expect(SLOTS).toHaveLength(9);
   });
 });
