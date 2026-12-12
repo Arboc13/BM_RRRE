@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSession } from "@/lib/auth/useSession";
+import { GetAppCta } from "@/app/conectare/GetAppCta";
 
 const primary =
   "inline-flex items-center justify-center rounded-full bg-ink px-7 py-3.5 text-base font-bold text-white transition hover:bg-stone-800 active:scale-[0.98]";
@@ -18,9 +19,7 @@ export function HomeActions() {
         <Link href="/panou" className={primary}>
           Mergi la panou
         </Link>
-        <Link href="/conectare" className={secondary}>
-          Conectează telefonul
-        </Link>
+        <GetAppCta className={secondary} />
       </div>
     );
   }

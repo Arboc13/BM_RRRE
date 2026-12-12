@@ -35,6 +35,7 @@ import { Card, CardTitle, Confetti, PageTitle } from "@/app/_ui/ui";
 import { alertError, alertInfo, primaryButton, secondaryButton } from "@/app/_ui/styles";
 import BonusBadge from "@/app/feed/BonusBadge";
 import ChallengeDialog from "./ChallengeDialog";
+import { GetAppCta } from "@/app/conectare/GetAppCta";
 
 type Ready = { status: "ready"; context: ChallengeContext; demo: boolean; paired: boolean };
 type Load = { status: "loading" } | { status: "error" } | Ready;
@@ -323,12 +324,10 @@ function Start({
         {!canStart ? (
           <div className={`${alertInfo} flex flex-col gap-3`}>
             <p>
-              Ca să primești provocarea, conectează-ți telefonul: fără datele lui nu putem verifica dacă ai reușit, deci nici
+              Ca să primești provocarea, instalează aplicația pe telefon: fără datele lui nu putem verifica dacă ai reușit, deci nici
               nu poți câștiga bonusul.
             </p>
-            <Link href="/conectare" className={`${primaryButton} sm:w-auto`}>
-              Conectează telefonul
-            </Link>
+            <GetAppCta className={`${primaryButton} sm:w-auto`} />
           </div>
         ) : demo ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
@@ -553,9 +552,7 @@ function Failed({
               Încearcă din nou
             </button>
           ) : (
-            <Link href="/conectare" className={`${secondaryButton} sm:w-auto`}>
-              Conectează telefonul
-            </Link>
+            <GetAppCta className={`${secondaryButton} sm:w-auto`} />
           )}
         </div>
       </div>
