@@ -24,14 +24,23 @@
         android:label="OutThere"
         android:supportsRtl="true"
         android:theme="@style/Theme.OutThere">
+        <!-- Launcher: the live site in a WebView. Handles rotation itself so the page isn't reloaded. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".WebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="33">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The native pairing and upload screen, opened by WebActivity when the site goes to /conectare. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
