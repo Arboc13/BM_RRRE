@@ -4,3 +4,4 @@ export * from './filter';
 export * from './score';
 export * from './select';
 export * from './temptation';
+export * from './activity';
