@@ -15,6 +15,7 @@ Apply in filename order:
 | `migrations/20261212000005_table_grants.sql` | Explicit table privileges for `authenticated` and `service_role` (new Supabase projects don't grant them by default); RLS still decides row access |
 | `migrations/20261212000006_device_tokens.sql` | Phone pairing with device tokens: `pair_device`, `ingest_usage`, `unpair_device`, `device_tokens`; codes valid 10 minutes, max 5 wrong codes per IP per 15 minutes; drops `submit_screen_time` |
 | `migrations/20261212000007_other_apps_by_category.sql` | `ingest_usage` keeps the top-10 apps by name and sums the rest per category as `_other.<category>`; every uploaded hour is replaced as a whole |
+| `migrations/20261212000008_activities_v2.sql` | v2 (OC22): `places`, generated activities (category, 1 la 1 / group, min/max, place, women only, `open` → `confirmed` → `verified` / `cancelled`), `join_activity`, `leave_activity`, `cancel_unfilled_activities`, `activity_cards` view, `activity_suggestions` (5 a day), `onboarding_answers`, `profiles.max_activity_hour`, gender `X`; friend requests only after a verified activity together |
 
 Schema changes after merge = **new** migration files only. Never edit a migration that has already been applied.
 
