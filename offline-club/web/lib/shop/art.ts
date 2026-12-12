@@ -49,16 +49,9 @@ const fur = (file: string, aspect: number) =>
  * Clothes: from the shoulders to just above the feet and as wide as the body, so most drawings
  * are stretched sideways by 15-30%; the head and the outline hide the edges.
  */
-const body = (file: string, aspect: number, w = 58, top = 49, bottom = 87): Sprite => ({
-  src: src(file),
-  aspect,
-  x: 48.5,
-  y: (top + bottom) / 2,
-  w,
-  h: bottom - top,
-  r: 0,
-  clip: true,
-});
+// Tops are redrawn to the hamster's pear shape (widened below the armpits to its hips) and cut
+// to its silhouette, so the fur's outline frames them; the head and both paws stay in front.
+const wear = (file: string, aspect: number, x: number, y: number, w: number): Sprite => tucked(sprite(file, aspect, x, y, w));
 
 const HEAD_TILT = -10;
 
@@ -78,23 +71,23 @@ export const ART: Record<ItemId, Sprite[]> = {
   "fur-lilac": [fur("fur-lilac", 1.206)],
   "fur-panda": [fur("fur-panda", 1.187)],
 
-  "body-hoodie": [body("body-hoodie", 0.818, 56)],
-  "body-paw-tee": [body("body-paw-tee", 0.836)],
-  "body-raincoat": [body("body-raincoat", 0.825, 56)],
-  "body-snow-sweater": [body("body-snow-sweater", 0.751, 60)],
-  "body-jersey": [body("body-jersey", 0.803)],
-  "body-overalls": [body("body-overalls", 1.189, 38, 52, 91)],
-  "body-hawaii": [body("body-hawaii", 0.893, 56)],
-  "body-bathrobe": [body("body-bathrobe", 0.882, 54, 49, 89)],
-  "body-nordic": [body("body-nordic", 0.751, 60)],
-  "body-shirt": [body("body-shirt", 0.78)],
-  "body-sailor": [body("body-sailor", 0.792)],
-  "body-dress": [body("body-dress", 0.909, 56, 49, 90)],
-  "body-tuxedo": [body("body-tuxedo", 0.779)],
-  "body-elf": [body("body-elf", 0.822)],
-  "body-chef": [body("body-chef", 0.853, 56)],
+  "body-hoodie": [wear("body-hoodie", 0.598, 47, 66.1, 69.9)],
+  "body-paw-tee": [wear("body-paw-tee", 0.598, 51.4, 66.1, 69.9)],
+  "body-raincoat": [wear("body-raincoat", 0.624, 48.9, 66.1, 67)],
+  "body-snow-sweater": [wear("body-snow-sweater", 0.599, 46.9, 66.1, 69.7)],
+  "body-jersey": [wear("body-jersey", 0.641, 49, 66.1, 65.2)],
+  "body-overalls": [wear("body-overalls", 0.8, 50, 71.5, 48.8)],
+  "body-hawaii": [wear("body-hawaii", 0.589, 52.6, 66.1, 70.9)],
+  "body-bathrobe": [wear("body-bathrobe", 0.623, 47.8, 67, 70.7)],
+  "body-nordic": [wear("body-nordic", 0.577, 45.5, 66.1, 72.5)],
+  "body-shirt": [wear("body-shirt", 0.587, 48.9, 66.1, 71.2)],
+  "body-sailor": [wear("body-sailor", 0.648, 48.6, 66.1, 64.5)],
+  "body-dress": [wear("body-dress", 0.597, 49.9, 69.5, 68.7)],
+  "body-tuxedo": [wear("body-tuxedo", 0.635, 47.7, 66.1, 65.8)],
+  "body-elf": [wear("body-elf", 0.628, 49.2, 66.1, 66.6)],
+  "body-chef": [wear("body-chef", 0.635, 47.2, 66.1, 65.8)],
   "body-bee": [
-    body("body-bee", 0.944, 50, 51, 87),
+    wear("body-bee", 0.511, 49.5, 69, 70.5),
     sprite("body-bee-antennae", 0.481, 47, 21, 46, HEAD_TILT),
     behind(sprite("body-bee-wings", 0.438, 48.5, 60, 72)),
   ],
