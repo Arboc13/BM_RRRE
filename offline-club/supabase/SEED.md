@@ -6,12 +6,13 @@ Fake users, groups and history for the demo. Built from the same personas as the
 
 ## How to apply
 
-The seed needs the four migrations first, and it must run as `postgres`. It does **not** work through the API with the anon or service key, because it writes `auth.users` directly.
+The seed needs all migrations first (every file in `migrations/`, in filename order), and it must run as `postgres`. It does **not** work through the API with the anon or service key, because it writes `auth.users` directly.
 
 **Hosted Supabase (SQL editor)**
 
 1. Apply the migrations in order (see `README.md`).
 2. Dashboard → SQL Editor → paste `seed.sql` → Run. The whole file is one transaction.
+3. Then run `seed_v2.sql` (see `SEED_V2.md`). The v2 feed (`/feed`) reads only what that file creates.
 
 **Local (Supabase CLI)**
 
@@ -30,6 +31,8 @@ The file can be run as often as you like. It uses fixed UUIDs and `on conflict`.
 Password for every account: **`demo-parola-2026`** (demo value, not a secret).
 
 Email = `<name>@demo.offlineclub.test`, lowercase, e.g. `ana@demo.offlineclub.test`.
+
+> **Legacy v1.** The "What it shows" column and the filters in it (face verification, 20 km, shared hobby, the 0.73 / 0.49 / 0.43 scores) describe the old person feed (OC9, `/api/feed`, `/demo`). Face verification was dropped from the product. The v2 feed shows activities from `seed_v2.sql`; these personas only join some of them as participants.
 
 | Login | Who | What it shows |
 |-------|-----|---------------|
@@ -62,7 +65,7 @@ Paul (29) from the static demo is left out: every seeded persona is 18–25.
 - **Groups:** the 8 `/demo` groups. The quiet ones ("Șah în pauză", "Cafea și șah", "Plimbare foto prin centru") have `max_size` ≤ 4. "Fete care aleargă" is `women_only` and has only women. `created_by` is null (team-created). `hobby_id` is the group's main hobby.
 - **History:** 4 verified activities (photo walk, chess café, 5K run, women's run). Ana isn't in any of them. They come with confirmed participants and 13 impressions using only the allowed tags.
 - **Social:** Ioana → Ana friend request is pending. Andreea ↔ Diana are friends (accepted). Ana has blocked Dan.
-- **No `daily_suggestions`:** the feed API (OC9) computes and stores them.
+- **No `daily_suggestions`:** the legacy v1 feed API (OC9, `/api/feed`) computes and stores them. The v2 feed uses `activity_suggestions`, built by `seed_v2.sql`.
 
 ## Fixed ids (for debugging)
 
