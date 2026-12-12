@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
+import { CalendarIcon, ChatIcon, DiceIcon, FilmIcon, MusicIcon, PeopleIcon, PinIcon, TvIcon } from "@/app/_ui/icons";
 import { canJoin, formatStart, seatsLeft, type Suggestion } from "@/lib/activities";
 import { formatMinutes, type HabitCategory } from "@/lib/habits";
 import { Confetti } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
 import { STATUS_BADGE, insteadOfText, missingText, seatsText, statusLabel, trustGroups, whyLines } from "./present";
 
-const CATEGORY_EMOJI: Record<HabitCategory, string> = {
-  games: "🎲",
-  social: "💬",
-  "short-video": "🎬",
-  streaming: "🍿",
-  music: "🎵",
+const CATEGORY_ICON: Record<HabitCategory, ReactNode> = {
+  games: <DiceIcon />,
+  social: <ChatIcon />,
+  "short-video": <FilmIcon />,
+  streaming: <TvIcon />,
+  music: <MusicIcon />,
 };
 
 const BANNERS: Record<HabitCategory, string> = {
@@ -63,7 +64,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
             {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar femei</span>}
           </div>
           <span aria-hidden className="oc-bob relative text-5xl leading-none drop-shadow-md sm:text-7xl">
-            {CATEGORY_EMOJI[category]}
+            {CATEGORY_ICON[category]}
           </span>
         </div>
         <h2 id={titleId} className="relative mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
@@ -78,10 +79,10 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
 
       <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">
         <dl className="flex flex-col gap-3 text-sm">
-          <Fact icon="🗓️" label="Când">
+          <Fact icon={<CalendarIcon />} label="Când">
             {formatStart(card.starts_at)} · {formatMinutes(card.duration_minutes)}
           </Fact>
-          <Fact icon="📍" label="Unde">
+          <Fact icon={<PinIcon />} label="Unde">
             {card.place_name ? (
               <>
                 {card.place_name}
@@ -96,7 +97,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
               <span className="text-stone-500">Locul se anunță curând</span>
             )}
           </Fact>
-          <Fact icon="👥" label="Locuri">
+          <Fact icon={<PeopleIcon />} label="Locuri">
             <span className="tabular-nums">{seatsText(card)}</span>
             <span className="block text-xs text-stone-500">{missingText(card)}</span>
             <span
@@ -192,7 +193,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
   );
 }
 
-function Fact({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-lg">

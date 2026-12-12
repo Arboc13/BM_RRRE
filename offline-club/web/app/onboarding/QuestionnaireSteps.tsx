@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { ChatIcon, GamepadIcon, HeadphonesIcon, PhoneIcon, TvIcon } from "@/app/_ui/icons";
 import { HABIT_CATEGORIES, HABIT_CATEGORY_LABELS, type HabitCategory } from "@/lib/habits";
 import { alertInfo, inputClass } from "../_ui/styles";
 import { Chip, Field, Segmented } from "./controls";
@@ -19,12 +20,12 @@ import {
 } from "./questionnaire";
 import type { OnboardingErrors, OnboardingInput } from "./validate";
 
-export const CATEGORY_ICONS: Record<HabitCategory, string> = {
-  games: "🎮",
-  social: "💬",
-  "short-video": "📱",
-  streaming: "📺",
-  music: "🎧",
+export const CATEGORY_ICONS: Record<HabitCategory, ReactNode> = {
+  games: <GamepadIcon />,
+  social: <ChatIcon />,
+  "short-video": <PhoneIcon />,
+  streaming: <TvIcon />,
+  music: <HeadphonesIcon />,
 };
 
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d, i) => d === b[i]);

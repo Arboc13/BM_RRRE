@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LandmarkIcon, LockIcon, MegaphoneIcon } from "@/app/_ui/icons";
 import { formatStart, type ActivityCard } from "@/lib/activities";
 import { CardTitle } from "../../_ui/ui";
 import { secondaryButton } from "../../_ui/styles";
@@ -42,18 +43,18 @@ export function SafetyBox({ card, now, maps }: { card: ActivityCard; now: Date; 
       <CardTitle id="safety-title">Siguranță</CardTitle>
       <ul className="flex flex-col gap-2 text-sm text-stone-700">
         <li className="flex gap-2">
-          <span aria-hidden>🏛️</span>
+          <span aria-hidden><LandmarkIcon /></span>
           <span>
             Prima întâlnire cu oameni noi e mereu într-un loc public
             {card.place_is_partner ? ", aici un partener verificat de echipă." : ", ales și verificat de echipă."}
           </span>
         </li>
         <li className="flex gap-2">
-          <span aria-hidden>📣</span>
+          <span aria-hidden><MegaphoneIcon /></span>
           <span>Spune-i unui prieten unde mergi și când crezi că termini.</span>
         </li>
         <li className="flex gap-2">
-          <span aria-hidden>🔒</span>
+          <span aria-hidden><LockIcon /></span>
           <span>Ceilalți văd doar numele și nivelul tău de încredere. Problemele le raportezi privat.</span>
         </li>
       </ul>

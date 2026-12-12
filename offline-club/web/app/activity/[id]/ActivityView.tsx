@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { CalendarIcon, CompassIcon, PeopleIcon, PinIcon } from "@/app/_ui/icons";
 import {
   ActivityActionError,
   STATUS_LABELS,
@@ -169,12 +170,12 @@ function Detail({
 
           <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">
             <dl className="flex flex-col gap-4 text-sm">
-              <Fact icon="🗓️" label="Când">
+              <Fact icon={<CalendarIcon />} label="Când">
                 {formatStart(card.starts_at, now)} ·{" "}
                 {new Date(card.starts_at).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}
                 <span className="block text-stone-500">Durează {formatDuration(card.duration_minutes)}</span>
               </Fact>
-              <Fact icon="📍" label="Unde">
+              <Fact icon={<PinIcon />} label="Unde">
                 {card.place_name ? (
                   <>
                     <span className="font-medium">{card.place_name}</span>
@@ -203,7 +204,7 @@ function Detail({
                   <span className="text-stone-500">Locul se anunță în curând.</span>
                 )}
               </Fact>
-              <Fact icon="👥" label="Locuri">
+              <Fact icon={<PeopleIcon />} label="Locuri">
                 <SeatBar joined={card.joined_count} min={card.min_participants} max={card.max_participants} />
               </Fact>
             </dl>
@@ -434,7 +435,7 @@ function NotFound() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/80 p-10 text-center shadow-sm backdrop-blur">
       <span aria-hidden className="oc-bob text-5xl">
-        🧭
+        <CompassIcon />
       </span>
       <h1 className="text-2xl font-bold">Nu găsim activitatea</h1>
       <p className="text-stone-600">Poate a trecut, a fost anulată înainte să te înscrii sau linkul nu e corect.</p>
@@ -450,7 +451,7 @@ function NotFound() {
   );
 }
 
-function Fact({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <span aria-hidden className="text-lg leading-6">

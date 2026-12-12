@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ClockIcon, MedalIcon, PeopleIcon, SparkleIcon, SproutIcon, TrophyIcon } from "@/app/_ui/icons";
 import Link from "next/link";
 import { TRUST_LEVEL_LABELS, type Badge, type TrustLevel } from "@/lib/trust";
 import type { TagCount } from "@/lib/profile";
@@ -46,12 +47,12 @@ export function LevelChip({ level }: { level: TrustLevel }) {
   );
 }
 
-const BADGE_ICONS: Record<string, string> = {
-  first_activity: "🌱",
-  activities_5: "🏅",
-  activities_10: "🏆",
-  first_friend: "🤝",
-  hours_5: "⏳",
+const BADGE_ICONS: Record<string, ReactNode> = {
+  first_activity: <SproutIcon />,
+  activities_5: <MedalIcon />,
+  activities_10: <TrophyIcon />,
+  first_friend: <PeopleIcon />,
+  hours_5: <ClockIcon />,
 };
 
 export function BadgeGrid({ badges, empty }: { badges: Badge[]; empty: string }) {
@@ -65,7 +66,7 @@ export function BadgeGrid({ badges, empty }: { badges: Badge[]; empty: string })
           style={{ animationDelay: `${i * 70}ms` }}
         >
           <span className="text-2xl" aria-hidden>
-            {BADGE_ICONS[b.key] ?? "✨"}
+            {BADGE_ICONS[b.key] ?? <SparkleIcon />}
           </span>
           <span className="text-xs leading-tight text-stone-700">{b.label}</span>
         </li>
