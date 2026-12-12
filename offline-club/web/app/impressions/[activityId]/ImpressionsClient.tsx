@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { useSession } from "@/lib/auth/useSession";
 import { isUuid } from "@/app/api/impressions/uuid";
+import { PageTitle } from "../../_ui/ui";
+import { alertError, primaryButton, secondaryButton } from "../../_ui/styles";
+import { friendshipWith, type Friendship } from "../../activity/social";
+import { loadFriendRequests } from "../../activity/socialData";
 import { ImpressionForm, type Participant } from "../ImpressionForm";
 import { SafetyPanel } from "../SafetyPanel";
 
@@ -24,11 +27,14 @@ type State =
   | { kind: "not_verified"; activity: ActivityRow }
   | { kind: "ready"; activity: ActivityRow; people: Participant[] };
 
-async function loadState(activityId: string, userId: string): Promise<State> {
+async function loadState(activityId: string): Promise<State> {
   if (!isUuid(activityId)) return { kind: "not_found" };
   const supabase = getSupabaseBrowserClient();
+  const { data: auth } = await supabase.auth.getSession();
+  const userId = auth.session?.user.id;
+  if (!userId) return { kind: "not_participant" };
 
-  // RLS: an activity is only visible to its participants (and group members).
+  // RLS: an activity is visible to its participants (and, while open, to everyone who may join).
   const activity = await supabase
     .from("activities")
     .select("id, title, starts_at, status")
@@ -45,10 +51,12 @@ async function loadState(activityId: string, userId: string): Promise<State> {
   if (activity.data.status !== "verified") return { kind: "not_verified", activity: activity.data };
 
   const otherIds = ids.filter((id) => id !== userId);
-  const [profiles, given] = await Promise.all([
+  if (otherIds.length === 0) return { kind: "ready", activity: activity.data, people: [] };
+  const [profiles, given, requests] = await Promise.all([
     // Blocked and suspended users are not returned by public_profiles.
     supabase.from("public_profiles").select("id, display_name").in("id", otherIds),
     supabase.from("impressions").select("to_user, tags").eq("activity_id", activityId).eq("from_user", userId),
+    loadFriendRequests(supabase).catch(() => []),
   ]);
   if (profiles.error || given.error) {
     return { kind: "error", message: "Nu am putut încărca participanții." };
@@ -58,41 +66,51 @@ async function loadState(activityId: string, userId: string): Promise<State> {
     id: p.id as string,
     displayName: p.display_name as string,
     submittedTags: givenBy.get(p.id as string) ?? null,
+    friendship: friendshipWith(requests, userId, p.id as string),
   }));
+  people.sort((a, b) => a.displayName.localeCompare(b.displayName, "ro"));
   return { kind: "ready", activity: activity.data, people };
 }
 
 export function ImpressionsClient() {
   const { activityId } = useParams<{ activityId: string }>();
-  const { user } = useSession();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
-    if (!user) return;
     let active = true;
-    loadState(activityId, user.id).then(
+    loadState(activityId).then(
       (next) => active && setState(next),
       () => active && setState({ kind: "error", message: "Nu am putut încărca activitatea." }),
     );
     return () => {
       active = false;
     };
-  }, [activityId, user]);
+  }, [activityId]);
 
-  if (state.kind === "loading") return <p className="text-center text-sm text-foreground/60">Se încarcă…</p>;
-  if (state.kind === "error") return <Notice title="Ceva n-a mers" text={state.message} />;
+  if (state.kind === "loading") {
+    return <div className="h-96 animate-pulse rounded-3xl bg-white/60 motion-reduce:animate-none" aria-busy="true" aria-label="Se încarcă" />;
+  }
+  if (state.kind === "error") {
+    return (
+      <p className={alertError} role="alert">
+        {state.message}
+      </p>
+    );
+  }
   if (state.kind === "not_found" || state.kind === "not_participant") {
     return (
       <Notice
+        icon="🧭"
         title="Nu poți lăsa impresii aici"
         text="Activitatea nu există sau nu ai participat la ea. Impresiile se lasă doar între participanții aceleiași activități."
-        link={{ href: "/feed", label: "Înapoi la recomandări" }}
+        link={{ href: "/activity", label: "Activitățile mele" }}
       />
     );
   }
   if (state.kind === "not_verified") {
     return (
       <Notice
+        icon="🔢"
         title="Activitatea nu e încă verificată"
         text="Impresiile se deblochează după ce v-ați văzut și ați schimbat codurile de 4 cifre."
         link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
@@ -101,53 +119,73 @@ export function ImpressionsClient() {
   }
 
   const { activity, people } = state;
-  const markSubmitted = (id: string, tags: string[]) =>
-    setState({ ...state, people: people.map((p) => (p.id === id ? { ...p, submittedTags: tags } : p)) });
+  const update = (id: string, patch: Partial<Participant>) =>
+    setState({ ...state, people: people.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const removePerson = (id: string) => setState({ ...state, people: people.filter((p) => p.id !== id) });
+  const done = people.length > 0 && people.every((p) => p.submittedTags);
 
   return (
-    <>
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">Cum a fost?</h1>
-        <p className="text-sm text-foreground/70">
-          {activity.title} · {new Date(activity.starts_at).toLocaleString("ro-RO", { dateStyle: "medium", timeStyle: "short" })}
-        </p>
-        <p className="text-sm text-foreground/70">
-          Alege 1–3 lucruri bune despre fiecare persoană. Impresiile sunt publice și doar pozitive.
-        </p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <Link
+        href={`/activity/${activity.id}`}
+        className="w-fit text-sm font-medium text-emerald-800 underline-offset-4 hover:underline"
+      >
+        ← Înapoi la activitate
+      </Link>
+      <PageTitle eyebrow="După activitate" title="Cum a fost?">
+        {activity.title} ·{" "}
+        {new Date(activity.starts_at).toLocaleString("ro-RO", { dateStyle: "medium", timeStyle: "short" })}. Alege 1–3 lucruri
+        bune despre fiecare persoană. Impresiile sunt publice și doar pozitive, fără stele și fără note.
+      </PageTitle>
 
       {people.length === 0 ? (
-        <p className="text-sm text-foreground/60">Nu mai e nimeni căruia să-i lași o impresie.</p>
+        <p className="text-stone-600">Nu mai e nimeni căruia să-i lași o impresie.</p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {people.map((p) => (
-            <li key={p.id}>
-              <ImpressionForm activityId={activity.id} person={p} onSubmitted={markSubmitted} />
+          {people.map((p, i) => (
+            <li key={p.id} className="oc-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+              <ImpressionForm
+                activityId={activity.id}
+                person={p}
+                onSubmitted={(id, tags) => update(id, { submittedTags: tags })}
+                onFriendship={(id, friendship: Friendship) => update(id, { friendship })}
+              />
             </li>
           ))}
         </ul>
       )}
 
+      {done && (
+        <p className="oc-pop rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-900" role="status">
+          Gata, ai lăsat impresii tuturor. Mulțumim că ai ieșit offline!
+        </p>
+      )}
+
       <SafetyPanel activityId={activity.id} people={people} onBlocked={removePerson} />
 
-      <Link href="/feed" className="text-center text-sm font-medium text-green-700 underline">
-        Înapoi la recomandări
-      </Link>
-    </>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/activity" className={`${secondaryButton} w-auto`}>
+          Activitățile mele
+        </Link>
+        <Link href="/feed" className={`${primaryButton} w-auto`}>
+          Propunerile de azi
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function Notice({ title, text, link }: { title: string; text: string; link?: { href: string; label: string } }) {
+function Notice({ icon, title, text, link }: { icon: string; title: string; text: string; link: { href: string; label: string } }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-foreground/10 p-6 text-center">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="text-sm text-foreground/70">{text}</p>
-      {link && (
-        <Link href={link.href} className="font-medium text-green-700 underline">
-          {link.label}
-        </Link>
-      )}
-    </section>
+    <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/80 p-10 text-center shadow-sm backdrop-blur">
+      <span aria-hidden className="oc-bob text-5xl">
+        {icon}
+      </span>
+      <h1 className="text-2xl font-bold">{title}</h1>
+      <p className="text-stone-600">{text}</p>
+      <Link href={link.href} className={`${primaryButton} w-auto`}>
+        {link.label}
+      </Link>
+    </div>
   );
 }
