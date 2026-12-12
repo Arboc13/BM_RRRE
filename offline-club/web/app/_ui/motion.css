@@ -1,5 +1,5 @@
-/* Motion for /conectare, same look as /demo3 (OC31). Plain CSS; everything turns off with reduced motion.
-   When the real pages adopt the demo3 design, move these into a shared stylesheet. */
+/* Motion shared by every real page, same look as /demo3 (OC31). Plain CSS, no animation library.
+   Everything turns off with reduced motion. */
 
 @keyframes oc-fade-up {
   from { opacity: 0; transform: translateY(14px); }
@@ -41,6 +41,27 @@
   to { opacity: 1; transform: none; }
 }
 
+@keyframes oc-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes oc-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes oc-slide-from-right {
+  from { opacity: 0; transform: translateX(48px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes oc-slide-from-left {
+  from { opacity: 0; transform: translateX(-48px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.oc-grow-y { transform-origin: bottom; animation: oc-grow-y 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-grow-x { transform-origin: left; animation: oc-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-slide-next { animation: oc-slide-from-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-slide-prev { animation: oc-slide-from-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .oc-fade-up { animation: oc-fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .oc-pop { animation: oc-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .oc-gradient { background-size: 220% 220%; animation: oc-gradient 9s ease infinite; }
@@ -80,6 +101,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .oc-grow-y, .oc-grow-x, .oc-slide-next, .oc-slide-prev,
   .oc-fade-up, .oc-pop, .oc-gradient, .oc-pulse, .oc-blob, .oc-confetti, .oc-bob, .oc-toast,
   .oc-shine:hover::after {
     animation: none !important;

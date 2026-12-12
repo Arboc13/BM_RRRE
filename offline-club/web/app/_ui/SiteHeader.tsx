@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth/useSession";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { Logo } from "./ui";
 
 const LINKS = [
-  { href: "/onboarding", label: "Profil" },
+  { href: "/panou", label: "Panou" },
   { href: "/conectare", label: "Telefon" },
+  { href: "/onboarding", label: "Profil" },
 ];
 
 /** Top bar in the /demo3 style: logo, pill navigation, signed-in user. */
@@ -27,12 +29,7 @@ export function SiteHeader({ active }: { active: string }) {
   return (
     <header className="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm shadow-stone-900/5 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="oc-pulse flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-green-600 to-emerald-700 text-sm font-bold text-white">
-            O
-          </span>
-          <span className="text-lg font-bold tracking-tight">Offline Club</span>
-        </Link>
+        <Logo href="/panou" />
         <nav className="flex flex-1 gap-1 overflow-x-auto">
           {LINKS.map((l) => (
             <Link

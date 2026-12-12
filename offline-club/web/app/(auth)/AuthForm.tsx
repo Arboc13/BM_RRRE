@@ -4,14 +4,11 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { alertError, alertInfo, inputClass, primaryButton } from "../_ui/styles";
 import { authErrorMessage, MIN_PASSWORD, validateCredentials } from "./authHelpers";
 
 type Mode = "login" | "signup";
 
-const inputClass =
-  "w-full rounded-xl border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/30";
-const primaryButton =
-  "w-full rounded-full bg-green-700 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700";
 
 /** Email/password sign-in or sign-up (email only, agreed by the team). `next` is already sanitized by the page. */
 export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
@@ -68,13 +65,13 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-2 text-center">
         <h1 className="text-3xl font-bold tracking-tight">{isSignup ? "Creează cont" : "Intră în cont"}</h1>
-        <p className="text-foreground/70">
+        <p className="text-stone-600">
           {isSignup ? "Câteva secunde și ești în Offline Club." : "Bine ai revenit în Offline Club."}
         </p>
       </div>
 
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-stone-700">
           Email
           <input
             type="email"
@@ -85,7 +82,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
             placeholder="nume@exemplu.ro"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-stone-700">
           Parolă
           <input
             type="password"
@@ -97,12 +94,12 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         </label>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p role="alert" className={alertError}>
             {error}
           </p>
         )}
         {info && (
-          <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
+          <p role="status" className={alertInfo}>
             {info}
           </p>
         )}
@@ -112,11 +109,11 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         </button>
       </form>
 
-      <p className="text-center text-sm text-foreground/70">
+      <p className="text-center text-sm text-stone-600">
         {isSignup ? "Ai deja cont? " : "Nu ai cont? "}
         <Link
           href={`${isSignup ? "/login" : "/signup"}${nextQuery}`}
-          className="font-semibold text-green-700 underline-offset-4 hover:underline"
+          className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
         >
           {isSignup ? "Intră în cont" : "Creează unul"}
         </Link>

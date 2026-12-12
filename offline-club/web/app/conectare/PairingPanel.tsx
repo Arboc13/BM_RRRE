@@ -16,7 +16,7 @@ import {
   type HourRow,
   type PairingCodeRow,
 } from "./status";
-import { Card, CardTitle, Confetti } from "./ui";
+import { Card, CardTitle, Confetti } from "../_ui/ui";
 
 /** While the page is open, check every 15 s so "connected" shows up right after typing the code. */
 const POLL_MS = 15_000;
