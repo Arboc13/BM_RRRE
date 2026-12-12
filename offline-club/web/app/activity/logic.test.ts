@@ -150,6 +150,6 @@ describe("small formatters", () => {
   });
   it("builds the share message", () => {
     const msg = shareMessage(card({ place_name: "Cafeneaua X", place_address: "Str. Y 1" }), "azi, 20:00", "https://m");
-    expect(msg).toBe("Sunt la „Seară de board games” la Cafeneaua X (Str. Y 1), azi, 20:00. Îți trimit ca să știi unde sunt. (Offline Club) https://m");
+    expect(msg).toBe("Sunt la „Seară de board games” la Cafeneaua X (Str. Y 1), azi, 20:00. Îți trimit ca să știi unde sunt. (OutThere) https://m");
   });
 });

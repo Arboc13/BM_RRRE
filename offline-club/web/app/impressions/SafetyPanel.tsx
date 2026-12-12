@@ -38,32 +38,42 @@ export function SafetyPanel({ activityId, people, onBlocked }: Props) {
     if (!target) return setMessage({ ok: false, text: "Alege persoana." });
     setBusy(true);
     setMessage(null);
-    const { error } = await getSupabaseBrowserClient()
-      .from("reports")
-      .insert({ activity_id: activityId, reported: target.id, reason: reportReason(reason, details) });
-    setBusy(false);
-    if (error) return setMessage({ ok: false, text: "Nu am putut trimite raportul. Încearcă din nou." });
-    setDetails("");
-    setMessage({
-      ok: true,
-      text: `Raportul despre ${target.displayName} a fost trimis moderării. Persoana nu va afla cine a raportat.`,
-    });
+    try {
+      const { error } = await getSupabaseBrowserClient()
+        .from("reports")
+        .insert({ activity_id: activityId, reported: target.id, reason: reportReason(reason, details) });
+      if (error) return setMessage({ ok: false, text: "Nu am putut trimite raportul. Încearcă din nou." });
+      setDetails("");
+      setMessage({
+        ok: true,
+        text: `Raportul despre ${target.displayName} a fost trimis moderării. Persoana nu va afla cine a raportat.`,
+      });
+    } catch {
+      setMessage({ ok: false, text: "Nu am putut trimite raportul. Încearcă din nou." });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const block = async () => {
     if (!target) return setMessage({ ok: false, text: "Alege persoana." });
     setBusy(true);
     setMessage(null);
-    const { error } = await getSupabaseBrowserClient().from("blocks").insert({ blocked: target.id });
-    setBusy(false);
-    setConfirmBlock(false);
-    // 23505 = already blocked, which is fine.
-    if (error && error.code !== "23505") {
-      return setMessage({ ok: false, text: "Nu am putut bloca persoana. Încearcă din nou." });
+    try {
+      const { error } = await getSupabaseBrowserClient().from("blocks").insert({ blocked: target.id });
+      // 23505 = already blocked, which is fine.
+      if (error && error.code !== "23505") {
+        return setMessage({ ok: false, text: "Nu am putut bloca persoana. Încearcă din nou." });
+      }
+      setPersonId("");
+      onBlocked(target.id);
+      setMessage({ ok: true, text: `L-ai blocat pe ${target.displayName}. Nu vă veți mai vedea în recomandări.` });
+    } catch {
+      setMessage({ ok: false, text: "Nu am putut bloca persoana. Încearcă din nou." });
+    } finally {
+      setConfirmBlock(false);
+      setBusy(false);
     }
-    setPersonId("");
-    onBlocked(target.id);
-    setMessage({ ok: true, text: `L-ai blocat pe ${target.displayName}. Nu vă veți mai vedea în recomandări.` });
   };
 
   if (people.length === 0 && !message) return null;

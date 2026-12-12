@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PageShell } from "../../_ui/PageShell";
 import { ImpressionsClient } from "./ImpressionsClient";
 
-export const metadata: Metadata = { title: "Impresii · Offline Club" };
+export const metadata: Metadata = { title: "Impresii · OutThere" };
 
 // Cache Components: the client view reads useParams, so it renders inside <Suspense>.
 export default function ImpressionsPage() {

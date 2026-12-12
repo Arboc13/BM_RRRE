@@ -25,9 +25,26 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "not_found" }
   | { kind: "not_participant" }
-  | { kind: "not_verified"; activity: ActivityRow }
-  | { kind: "not_attended"; activity: ActivityRow }
-  | { kind: "ready"; activity: ActivityRow; people: Participant[] };
+  | { kind: "not_verified"; activity: ActivityRow; safetyPeople: Participant[] }
+  | { kind: "not_attended"; activity: ActivityRow; safetyPeople: Participant[] }
+  | { kind: "ready"; activity: ActivityRow; people: Participant[]; safetyPeople: Participant[] };
+
+async function loadSafetyPeople(
+  supabase: ReturnType<typeof getSupabaseBrowserClient>,
+  otherIds: string[],
+): Promise<Participant[] | null> {
+  if (otherIds.length === 0) return [];
+  const profiles = await supabase.from("public_profiles").select("id, display_name").in("id", otherIds);
+  if (profiles.error) return null;
+  return (profiles.data ?? [])
+    .map((p) => ({
+      id: p.id as string,
+      displayName: p.display_name as string,
+      submittedTags: null,
+      friendship: { state: "none" } as Friendship,
+    }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ro"));
+}
 
 async function loadState(activityId: string): Promise<State> {
   if (!isUuid(activityId)) return { kind: "not_found" };
@@ -54,16 +71,28 @@ async function loadState(activityId: string): Promise<State> {
   const rows = parts.data ?? [];
   const me = rows.find((p) => p.user_id === userId);
   if (!me) return { kind: "not_participant" };
-  if (activity.data.status !== "verified") return { kind: "not_verified", activity: activity.data };
+
+  const allOtherIds = rows.filter((p) => p.user_id !== userId).map((p) => p.user_id as string);
+  if (activity.data.status !== "verified") {
+    const safetyPeople = await loadSafetyPeople(supabase, allOtherIds);
+    if (!safetyPeople) return { kind: "error", message: "Nu am putut încărca participanții." };
+    return { kind: "not_verified", activity: activity.data, safetyPeople };
+  }
+
   // RLS (migration 0021): impressions and friend requests only between people who confirmed with a code.
   const attended = (p: { confirmed_at: string | null; no_show: boolean }) => p.confirmed_at !== null && !p.no_show;
-  if (!attended(me)) return { kind: "not_attended", activity: activity.data };
+  if (!attended(me)) {
+    const safetyPeople = await loadSafetyPeople(supabase, allOtherIds);
+    if (!safetyPeople) return { kind: "error", message: "Nu am putut încărca participanții." };
+    return { kind: "not_attended", activity: activity.data, safetyPeople };
+  }
 
-  const otherIds = rows.filter((p) => p.user_id !== userId && attended(p)).map((p) => p.user_id as string);
-  if (otherIds.length === 0) return { kind: "ready", activity: activity.data, people: [] };
+  if (allOtherIds.length === 0) return { kind: "ready", activity: activity.data, people: [], safetyPeople: [] };
+  const attendedIds = new Set(rows.filter((p) => p.user_id !== userId && attended(p)).map((p) => p.user_id as string));
+
   const [profiles, given, requests] = await Promise.all([
     // Blocked and suspended users are not returned by public_profiles.
-    supabase.from("public_profiles").select("id, display_name").in("id", otherIds),
+    supabase.from("public_profiles").select("id, display_name").in("id", allOtherIds),
     supabase.from("impressions").select("to_user, tags").eq("activity_id", activityId).eq("from_user", userId),
     loadFriendRequests(supabase),
   ]);
@@ -71,14 +100,16 @@ async function loadState(activityId: string): Promise<State> {
     return { kind: "error", message: "Nu am putut încărca participanții." };
   }
   const givenBy = new Map((given.data ?? []).map((g) => [g.to_user as string, g.tags as string[]]));
-  const people: Participant[] = (profiles.data ?? []).map((p) => ({
-    id: p.id as string,
-    displayName: p.display_name as string,
-    submittedTags: givenBy.get(p.id as string) ?? null,
-    friendship: friendshipWith(requests, userId, p.id as string),
-  }));
-  people.sort((a, b) => a.displayName.localeCompare(b.displayName, "ro"));
-  return { kind: "ready", activity: activity.data, people };
+  const allOthers: Participant[] = (profiles.data ?? [])
+    .map((p) => ({
+      id: p.id as string,
+      displayName: p.display_name as string,
+      submittedTags: givenBy.get(p.id as string) ?? null,
+      friendship: friendshipWith(requests, userId, p.id as string),
+    }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ro"));
+  const people = allOthers.filter((p) => attendedIds.has(p.id));
+  return { kind: "ready", activity: activity.data, people, safetyPeople: allOthers };
 }
 
 export function ImpressionsClient() {
@@ -96,6 +127,26 @@ export function ImpressionsClient() {
       active = false;
     };
   }, [activityId, attempt]);
+
+  // Functional updates: an impression, friend request, or block can finish in any order.
+  const update = (id: string, patch: Partial<Participant>) =>
+    setState((cur) =>
+      cur.kind === "ready" ? { ...cur, people: cur.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) } : cur,
+    );
+  const removePerson = (id: string) =>
+    setState((cur) => {
+      if (cur.kind === "ready") {
+        return {
+          ...cur,
+          people: cur.people.filter((p) => p.id !== id),
+          safetyPeople: cur.safetyPeople.filter((p) => p.id !== id),
+        };
+      }
+      if (cur.kind === "not_verified" || cur.kind === "not_attended") {
+        return { ...cur, safetyPeople: cur.safetyPeople.filter((p) => p.id !== id) };
+      }
+      return cur;
+    });
 
   if (state.kind === "loading") {
     return <div className="h-96 animate-pulse rounded-3xl bg-white/60 motion-reduce:animate-none" aria-busy="true" aria-label="Se încarcă" />;
@@ -129,33 +180,33 @@ export function ImpressionsClient() {
   }
   if (state.kind === "not_verified") {
     return (
-      <Notice
-        icon={<HashIcon />}
-        title="Activitatea nu e încă verificată"
-        text="Impresiile se deblochează după ce v-ați văzut și ați schimbat codurile de 4 cifre."
-        link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
-      />
+      <div className="flex flex-col gap-6">
+        <Notice
+          icon={<HashIcon />}
+          title="Activitatea nu e încă verificată"
+          text="Impresiile se deblochează după ce v-ați văzut și ați schimbat codurile de 4 cifre. Dacă s-a întâmplat ceva, poți raporta sau bloca privat mai jos."
+          link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
+        />
+        <SafetyPanel activityId={state.activity.id} people={state.safetyPeople} onBlocked={removePerson} />
+      </div>
     );
   }
 
   if (state.kind === "not_attended") {
     return (
-      <Notice
-        icon={<LockIcon />}
-        title="Nu ai confirmat prezența"
-        text="Impresiile și cererile de prietenie sunt doar între oamenii care au fost acolo și au confirmat cu un cod de 4 cifre. Tu nu ai confirmat la această activitate."
-        link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
-      />
+      <div className="flex flex-col gap-6">
+        <Notice
+          icon={<LockIcon />}
+          title="Nu ai confirmat prezența"
+          text="Impresiile și cererile de prietenie sunt doar între oamenii care au fost acolo și au confirmat cu un cod de 4 cifre. Dacă s-a întâmplat ceva, poți raporta sau bloca privat mai jos."
+          link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
+        />
+        <SafetyPanel activityId={state.activity.id} people={state.safetyPeople} onBlocked={removePerson} />
+      </div>
     );
   }
 
-  const { activity, people } = state;
-  // Functional updates: an impression and a friend request can finish in any order.
-  const setPeople = (fn: (people: Participant[]) => Participant[]) =>
-    setState((cur) => (cur.kind === "ready" ? { ...cur, people: fn(cur.people) } : cur));
-  const update = (id: string, patch: Partial<Participant>) =>
-    setPeople((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  const removePerson = (id: string) => setPeople((list) => list.filter((p) => p.id !== id));
+  const { activity, people, safetyPeople } = state;
   const done = people.length > 0 && people.every((p) => p.submittedTags);
 
   return (
@@ -195,7 +246,7 @@ export function ImpressionsClient() {
         </p>
       )}
 
-      <SafetyPanel activityId={activity.id} people={people} onBlocked={removePerson} />
+      <SafetyPanel activityId={activity.id} people={safetyPeople} onBlocked={removePerson} />
 
       <div className="flex flex-wrap gap-2">
         <Link href="/activity" className={`${secondaryButton} w-auto`}>

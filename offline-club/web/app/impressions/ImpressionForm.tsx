@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useReducedMotion } from "../_ui/useReducedMotion";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { IMPRESSION_TAGS, MAX_TAGS_PER_IMPRESSION, validateImpressionTags, type ImpressionTagKey } from "@/lib/trust";
 import { Card, Confetti } from "../_ui/ui";
@@ -31,6 +32,7 @@ export function ImpressionForm({ activityId, person, onSubmitted, onFriendship }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const reducedMotion = useReducedMotion();
   const groupId = `tags-${person.id}`;
 
   const submit = async () => {
@@ -38,21 +40,26 @@ export function ImpressionForm({ activityId, person, onSubmitted, onFriendship }
     if (!check.ok) return setError(check.message);
     setBusy(true);
     setError(null);
-    // Direct insert with the user's session: RLS (impressions_insert_participant) allows it only
-    // between participants of a verified activity. Trust is recomputed by database triggers.
-    const { error: dbError } = await getSupabaseBrowserClient()
-      .from("impressions")
-      .insert({ activity_id: activityId, to_user: person.id, tags: check.tags });
-    setBusy(false);
-    // 23505: already given (e.g. from another tab), which counts as done.
-    if (dbError && dbError.code !== "23505") return setError(impressionError(dbError.code));
-    setCelebrate(true);
-    onSubmitted(person.id, check.tags);
+    try {
+      // Direct insert with the user's session: RLS (impressions_insert_participant) allows it only
+      // between participants of a verified activity. Trust is recomputed by database triggers.
+      const { error: dbError } = await getSupabaseBrowserClient()
+        .from("impressions")
+        .insert({ activity_id: activityId, to_user: person.id, tags: check.tags });
+      // 23505: already given (e.g. from another tab), which counts as done.
+      if (dbError && dbError.code !== "23505") return setError(impressionError(dbError.code));
+      setCelebrate(true);
+      onSubmitted(person.id, check.tags);
+    } catch {
+      setError("Nu am putut trimite impresia. Verifică internetul și încearcă din nou.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Card className="relative flex flex-col gap-4" labelledBy={`${groupId}-name`}>
-      {celebrate && <Confetti />}
+      {celebrate && !reducedMotion && <Confetti />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={`${groupId}-name`} className="flex items-center gap-3 text-lg font-semibold">
           <span
@@ -147,21 +154,22 @@ function FriendButton({
   const add = async () => {
     setBusy(true);
     setError(null);
-    const supabase = getSupabaseBrowserClient();
-    if (f.state === "incoming") {
-      try {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (f.state === "incoming") {
         await answerFriendRequest(supabase, f.requestId, true);
         onFriendship(person.id, { state: "friends" });
-      } catch {
-        setError("Nu am putut accepta cererea. Încearcă din nou.");
+      } else {
+        const { error: dbError } = await sendFriendRequest(supabase, person.id);
+        const message = dbError ? friendRequestError(dbError.code) : null;
+        if (message) setError(message);
+        else onFriendship(person.id, { state: "outgoing" });
       }
-    } else {
-      const { error: dbError } = await sendFriendRequest(supabase, person.id);
-      const message = dbError ? friendRequestError(dbError.code) : null;
-      if (message) setError(message);
-      else onFriendship(person.id, { state: "outgoing" });
+    } catch {
+      setError(f.state === "incoming" ? "Nu am putut accepta cererea. Încearcă din nou." : "Nu am putut trimite cererea. Încearcă din nou.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   if (f.state === "friends") {

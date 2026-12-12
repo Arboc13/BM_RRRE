@@ -17,7 +17,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 /** "jocuri", "social media" (lower case, for the middle of a sentence). */
 export function habitLabel(reason: SuggestionReason): string | null {
-  return reason.habit ? HABIT_CATEGORY_LABELS[reason.habit].toLowerCase() : null;
+  const label = reason.habit ? HABIT_CATEGORY_LABELS[reason.habit] : undefined;
+  return label ? label.toLowerCase() : null;
 }
 
 /** "18:00–20:00", or null when the reason has no window. */
@@ -67,7 +68,7 @@ export function whyLines(reason: SuggestionReason, card: ActivityCard): string[]
     lines.push(`Înlocuiește timpul petrecut pe ${habit}.`);
   }
   if (reason.km != null) lines.push(`E la ${formatKm(reason.km)} de tine.`);
-  if (card.place_is_partner) lines.push("Locul e partener Offline Club.");
+  if (card.place_is_partner) lines.push("Locul e partener OutThere.");
   if (missingForMinimum(card) === 1) lines.push("Mai lipsește un singur om ca să se confirme.");
   if (reason.note) lines.push(reason.note);
   if (lines.length === 0) lines.push("Se potrivește cu programul și interesele tale.");
