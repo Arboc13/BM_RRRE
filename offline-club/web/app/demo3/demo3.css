@@ -1,0 +1,108 @@
+/* Motion for /demo3. Plain CSS, no animation library. Everything turns off with reduced motion. */
+
+@keyframes oc-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes oc-slide-from-right {
+  from { opacity: 0; transform: translateX(48px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes oc-slide-from-left {
+  from { opacity: 0; transform: translateX(-48px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes oc-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes oc-bob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-8px) rotate(4deg); }
+}
+@keyframes oc-gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes oc-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes oc-blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.1); }
+  66% { transform: translate(-30px, 20px) scale(0.95); }
+}
+@keyframes oc-shine {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes oc-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+}
+@keyframes oc-toast {
+  from { opacity: 0; transform: translateY(24px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes oc-notify {
+  0% { opacity: 0; transform: translateX(110%); }
+  70% { transform: translateX(-4%); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes oc-pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(21 128 61 / 0.45); }
+  100% { box-shadow: 0 0 0 10px rgb(21 128 61 / 0); }
+}
+
+.oc-fade-up { animation: oc-fade-up 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-slide-next { animation: oc-slide-from-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-slide-prev { animation: oc-slide-from-left 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-pop { animation: oc-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-bob { animation: oc-bob 4s ease-in-out infinite; display: inline-block; }
+.oc-gradient { background-size: 220% 220%; animation: oc-gradient 9s ease infinite; }
+.oc-grow-x { transform-origin: left; animation: oc-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-toast { animation: oc-toast 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-notify { animation: oc-notify 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.oc-pulse { animation: oc-pulse-ring 1.6s ease-out infinite; }
+
+.oc-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.45;
+  animation: oc-blob 18s ease-in-out infinite;
+}
+
+.oc-lift { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.oc-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 30px -12px rgb(28 25 23 / 0.25); }
+
+.oc-shine { position: relative; overflow: hidden; }
+.oc-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+.oc-shine:hover::after { animation: oc-shine 0.8s ease; }
+
+.oc-confetti {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: oc-confetti 1.1s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-fade-up, .oc-slide-next, .oc-slide-prev, .oc-pop, .oc-bob, .oc-gradient, .oc-grow-x,
+  .oc-toast, .oc-notify, .oc-pulse, .oc-blob, .oc-confetti, .oc-shine:hover::after {
+    animation: none !important;
+  }
+  .oc-lift:hover { transform: none; }
+}
