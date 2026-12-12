@@ -22,6 +22,10 @@ class UsageReader(private val context: Context) {
             @Suppress("DEPRECATION")
             ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
         }
+        // On some phones MODE_DEFAULT means "decided by the permission", not "denied".
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED
+        }
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
@@ -29,13 +33,16 @@ class UsageReader(private val context: Context) {
     fun hourlyRows(fromMs: Long, toMs: Long): List<HourRow> {
         val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val events = ArrayList<UsageEvent>()
-        val iterator = usm.queryEvents(fromMs, toMs)
+        // Read from a bit earlier, so an app already open at fromMs (resumed before it) is counted from
+        // fromMs. The aggregator only counts time from fromMs on. 3 hours covers normal sessions: the
+        // screen turning off closes every app, so a longer unbroken session is rare, and it stays cheap.
+        val iterator = usm.queryEvents(fromMs - LOOKBACK_MS, toMs)
         val e = UsageEvents.Event()
         while (iterator.hasNextEvent()) {
             iterator.getNextEvent(e)
             events.add(UsageEvent(e.timeStamp, e.packageName, e.className, e.eventType))
         }
-        return HourlyAggregator.aggregate(events, toMs, ZoneId.systemDefault(), ignoredPackages())
+        return HourlyAggregator.aggregate(events, toMs, ZoneId.systemDefault(), ignoredPackages(), windowStartMs = fromMs)
     }
 
     /**
@@ -59,5 +66,9 @@ class UsageReader(private val context: Context) {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val launcher = context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
         return setOfNotNull(context.packageName, launcher, "com.android.systemui")
+    }
+
+    private companion object {
+        const val LOOKBACK_MS = 3 * 3_600_000L
     }
 }

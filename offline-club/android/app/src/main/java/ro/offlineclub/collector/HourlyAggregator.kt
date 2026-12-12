@@ -16,6 +16,10 @@ data class HourRow(val packageName: String, val day: String, val hour: Int, val 
  * Turns foreground/background events into minutes per app per local hour.
  * An app is in the foreground from its first resumed activity until its last one pauses or stops,
  * or until the screen turns off. Intervals that cross an hour boundary are split between the hours.
+ *
+ * `events` may start before `windowStartMs` (a lookback), so an app that was already in the foreground
+ * at the window start is known. Only time inside [windowStartMs, windowEndMs) is counted, so no row is
+ * ever produced for an hour before the window (a partial earlier hour would overwrite good data on the server).
  */
 object HourlyAggregator {
     // Same values as UsageEvents.Event constants.
@@ -28,7 +32,13 @@ object HourlyAggregator {
 
     private data class Key(val packageName: String, val day: String, val hour: Int)
 
-    fun aggregate(events: List<UsageEvent>, windowEndMs: Long, zone: ZoneId, ignore: Set<String> = emptySet()): List<HourRow> {
+    fun aggregate(
+        events: List<UsageEvent>,
+        windowEndMs: Long,
+        zone: ZoneId,
+        ignore: Set<String> = emptySet(),
+        windowStartMs: Long = Long.MIN_VALUE,
+    ): List<HourRow> {
         val open = HashMap<String, MutableSet<String>>()
         val startedAt = HashMap<String, Long>()
         val totals = HashMap<Key, Long>()
@@ -36,7 +46,7 @@ object HourlyAggregator {
         fun close(pkg: String, at: Long) {
             val start = startedAt.remove(pkg) ?: return
             open.remove(pkg)
-            addInterval(totals, pkg, start, at, zone)
+            addInterval(totals, pkg, maxOf(start, windowStartMs), minOf(at, windowEndMs), zone)
         }
 
         fun closeAll(at: Long) {
