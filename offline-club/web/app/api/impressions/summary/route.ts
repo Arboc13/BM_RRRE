@@ -24,6 +24,7 @@ export const GET = withUser(async (req, { client }) => {
     client.rpc("verified_activity_count", { p_user: userId }),
   ]);
   if (impressions.error) throw impressions.error;
+  if (verified.error) throw verified.error;
 
   const tagCounts: Partial<Record<ImpressionTagKey, number>> = {};
   for (const row of impressions.data ?? []) {
@@ -32,9 +33,7 @@ export const GET = withUser(async (req, { client }) => {
     }
   }
 
-  // Until migration 0011 is applied the function is missing: show 0 rather than failing the profile.
-  if (verified.error) console.error("[api] verified_activity_count:", verified.error.message);
-  const verifiedActivitiesCount = typeof verified.data === "number" ? verified.data : 0;
+  const verifiedActivitiesCount = Number(verified.data);
 
   return Response.json({
     userId,

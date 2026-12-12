@@ -23,20 +23,25 @@ async function loadSocial(): Promise<Loaded | null> {
   if (!me) return null;
   const [rows, mine] = await Promise.all([
     loadFriendRequests(supabase),
-    // Before migration 0011 is applied the table is missing: show no invites instead of failing.
-    loadMyInvites(supabase, me).catch(() => ({ invites: [], cards: new Map() })),
+    loadMyInvites(supabase, me),
   ]);
   const requests = incomingRequests(rows, me);
   const invites = pendingInvitesForMe(mine.invites, mine.cards, me, new Date());
   const people = await loadPeople(supabase, [...requests.map((r) => r.from_user), ...invites.flatMap((i) => i.fromUserIds)]);
-  // public_profiles hides blocked and suspended people: drop their requests too.
-  return { requests: requests.filter((r) => people.has(r.from_user)), invites, people };
+  // public_profiles hides blocked and suspended people: drop their requests and invites too.
+  return {
+    requests: requests.filter((r) => people.has(r.from_user)),
+    invites: invites.filter((i) => i.fromUserIds.some((id) => people.has(id))),
+    people,
+  };
 }
 
 /** "Cereri de prietenie" and "Invitații" on /activity. */
 export function SocialCards() {
-  const [data, setData] = useState<Loaded | null>(null);
+  // undefined = loading, null = signed out.
+  const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -46,9 +51,27 @@ export function SocialCards() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (failed) return null;
+  if (failed) {
+    return (
+      <div className={`${alertError} flex flex-wrap items-center justify-between gap-3`} role="alert">
+        Nu am putut încărca invitațiile și cererile de prietenie.
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setData(undefined);
+            setAttempt((n) => n + 1);
+          }}
+          className={`${secondaryButton} w-auto px-4 py-2 text-sm`}
+        >
+          Încearcă din nou
+        </button>
+      </div>
+    );
+  }
+  if (data === null) return null;
   if (!data) return <div className="h-28 animate-pulse rounded-2xl bg-white/60 motion-reduce:animate-none" aria-hidden />;
 
   return (
@@ -63,12 +86,12 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
   const router = useRouter();
   const now = useNow();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; accept: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const visible = invites.filter((i) => !hidden.has(i.inviteId));
 
   async function answer(invite: PendingInvite, accept: boolean) {
-    setBusy(invite.inviteId);
+    setBusy({ id: invite.inviteId, accept });
     setError(null);
     try {
       await respondInvite(getSupabaseBrowserClient(), invite.inviteId, accept);
@@ -112,7 +135,7 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
                     disabled={busy !== null}
                     className={`${primaryButton} w-auto px-5 py-2 text-sm`}
                   >
-                    {busy === inv.inviteId ? "Se trimite…" : "Accept"}
+                    {busy?.id === inv.inviteId && busy.accept ? "Se trimite…" : "Accept"}
                   </button>
                   <button
                     type="button"
@@ -120,7 +143,7 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
                     disabled={busy !== null}
                     className={`${secondaryButton} w-auto px-5 py-2 text-sm`}
                   >
-                    Refuz
+                    {busy?.id === inv.inviteId && !busy.accept ? "…" : "Refuz"}
                   </button>
                 </div>
               </li>
@@ -139,13 +162,13 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
 
 function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]; people: Map<string, Friend> }) {
   const [answered, setAnswered] = useState<Map<string, boolean>>(new Map());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; accept: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = requests.filter((r) => !answered.has(r.id));
   const accepted = requests.filter((r) => answered.get(r.id) === true);
 
   async function answer(id: string, accept: boolean) {
-    setBusy(id);
+    setBusy({ id, accept });
     setError(null);
     try {
       await answerFriendRequest(getSupabaseBrowserClient(), id, accept);
@@ -188,7 +211,7 @@ function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]
                     aria-label={`Acceptă cererea de la ${name}`}
                     className={`${primaryButton} w-auto px-4 py-2 text-sm`}
                   >
-                    {busy === r.id ? "…" : "Acceptă"}
+                    {busy?.id === r.id && busy.accept ? "…" : "Acceptă"}
                   </button>
                   <button
                     type="button"
@@ -197,7 +220,7 @@ function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]
                     aria-label={`Refuză cererea de la ${name}`}
                     className={`${secondaryButton} w-auto px-4 py-2 text-sm`}
                   >
-                    Refuz
+                    {busy?.id === r.id && !busy.accept ? "…" : "Refuz"}
                   </button>
                 </span>
               </li>

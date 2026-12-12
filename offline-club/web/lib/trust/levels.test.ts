@@ -4,12 +4,12 @@ import { trustLevel, TRUST_LEVEL_LABELS, TRUST_LEVELS } from './levels';
 describe('trustLevel', () => {
   it.each([
     [0, 'new'],
-    [29, 'new'],
-    [30, 'verified'],
-    [59, 'verified'],
-    [60, 'trusted'],
-    [84, 'trusted'],
-    [85, 'core'],
+    [14, 'new'],
+    [15, 'verified'],
+    [34, 'verified'],
+    [35, 'trusted'],
+    [49, 'trusted'],
+    [50, 'core'],
     [100, 'core'],
   ] as const)('score %i -> %s', (s, level) => {
     expect(trustLevel(s)).toBe(level);

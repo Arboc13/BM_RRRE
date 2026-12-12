@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isUuid } from "@/app/api/impressions/uuid";
+import { HashIcon, LockIcon } from "../../_ui/icons";
 import { PageTitle } from "../../_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "../../_ui/styles";
 import { friendshipWith, type Friendship } from "../../activity/social";
@@ -25,6 +26,7 @@ type State =
   | { kind: "not_found" }
   | { kind: "not_participant" }
   | { kind: "not_verified"; activity: ActivityRow }
+  | { kind: "not_attended"; activity: ActivityRow }
   | { kind: "ready"; activity: ActivityRow; people: Participant[] };
 
 async function loadState(activityId: string): Promise<State> {
@@ -44,19 +46,26 @@ async function loadState(activityId: string): Promise<State> {
   if (!activity.data) return { kind: "not_found" };
 
   // Explicit columns: confirm_code is hidden by column privileges.
-  const parts = await supabase.from("activity_participants").select("user_id").eq("activity_id", activityId);
+  const parts = await supabase
+    .from("activity_participants")
+    .select("user_id, confirmed_at, no_show")
+    .eq("activity_id", activityId);
   if (parts.error) return { kind: "error", message: "Nu am putut încărca participanții." };
-  const ids = (parts.data ?? []).map((p) => p.user_id as string);
-  if (!ids.includes(userId)) return { kind: "not_participant" };
+  const rows = parts.data ?? [];
+  const me = rows.find((p) => p.user_id === userId);
+  if (!me) return { kind: "not_participant" };
   if (activity.data.status !== "verified") return { kind: "not_verified", activity: activity.data };
+  // RLS (migration 0021): impressions and friend requests only between people who confirmed with a code.
+  const attended = (p: { confirmed_at: string | null; no_show: boolean }) => p.confirmed_at !== null && !p.no_show;
+  if (!attended(me)) return { kind: "not_attended", activity: activity.data };
 
-  const otherIds = ids.filter((id) => id !== userId);
+  const otherIds = rows.filter((p) => p.user_id !== userId && attended(p)).map((p) => p.user_id as string);
   if (otherIds.length === 0) return { kind: "ready", activity: activity.data, people: [] };
   const [profiles, given, requests] = await Promise.all([
     // Blocked and suspended users are not returned by public_profiles.
     supabase.from("public_profiles").select("id, display_name").in("id", otherIds),
     supabase.from("impressions").select("to_user, tags").eq("activity_id", activityId).eq("from_user", userId),
-    loadFriendRequests(supabase).catch(() => []),
+    loadFriendRequests(supabase),
   ]);
   if (profiles.error || given.error) {
     return { kind: "error", message: "Nu am putut încărca participanții." };
@@ -75,6 +84,7 @@ async function loadState(activityId: string): Promise<State> {
 export function ImpressionsClient() {
   const { activityId } = useParams<{ activityId: string }>();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -85,22 +95,32 @@ export function ImpressionsClient() {
     return () => {
       active = false;
     };
-  }, [activityId]);
+  }, [activityId, attempt]);
 
   if (state.kind === "loading") {
     return <div className="h-96 animate-pulse rounded-3xl bg-white/60 motion-reduce:animate-none" aria-busy="true" aria-label="Se încarcă" />;
   }
   if (state.kind === "error") {
     return (
-      <p className={alertError} role="alert">
+      <div className={`${alertError} flex flex-wrap items-center justify-between gap-3`} role="alert">
         {state.message}
-      </p>
+        <button
+          type="button"
+          onClick={() => {
+            setState({ kind: "loading" });
+            setAttempt((n) => n + 1);
+          }}
+          className={`${secondaryButton} w-auto px-4 py-2 text-sm`}
+        >
+          Încearcă din nou
+        </button>
+      </div>
     );
   }
   if (state.kind === "not_found" || state.kind === "not_participant") {
     return (
       <Notice
-        icon="🧭"
+        icon={<LockIcon />}
         title="Nu poți lăsa impresii aici"
         text="Activitatea nu există sau nu ai participat la ea. Impresiile se lasă doar între participanții aceleiași activități."
         link={{ href: "/activity", label: "Activitățile mele" }}
@@ -110,7 +130,7 @@ export function ImpressionsClient() {
   if (state.kind === "not_verified") {
     return (
       <Notice
-        icon="🔢"
+        icon={<HashIcon />}
         title="Activitatea nu e încă verificată"
         text="Impresiile se deblochează după ce v-ați văzut și ați schimbat codurile de 4 cifre."
         link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
@@ -118,10 +138,24 @@ export function ImpressionsClient() {
     );
   }
 
+  if (state.kind === "not_attended") {
+    return (
+      <Notice
+        icon={<LockIcon />}
+        title="Nu ai confirmat prezența"
+        text="Impresiile și cererile de prietenie sunt doar între oamenii care au fost acolo și au confirmat cu un cod de 4 cifre. Tu nu ai confirmat la această activitate."
+        link={{ href: `/activity/${state.activity.id}`, label: "Mergi la activitate" }}
+      />
+    );
+  }
+
   const { activity, people } = state;
+  // Functional updates: an impression and a friend request can finish in any order.
+  const setPeople = (fn: (people: Participant[]) => Participant[]) =>
+    setState((cur) => (cur.kind === "ready" ? { ...cur, people: fn(cur.people) } : cur));
   const update = (id: string, patch: Partial<Participant>) =>
-    setState({ ...state, people: people.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-  const removePerson = (id: string) => setState({ ...state, people: people.filter((p) => p.id !== id) });
+    setPeople((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const removePerson = (id: string) => setPeople((list) => list.filter((p) => p.id !== id));
   const done = people.length > 0 && people.every((p) => p.submittedTags);
 
   return (
@@ -175,10 +209,10 @@ export function ImpressionsClient() {
   );
 }
 
-function Notice({ icon, title, text, link }: { icon: string; title: string; text: string; link: { href: string; label: string } }) {
+function Notice({ icon, title, text, link }: { icon: ReactNode; title: string; text: string; link: { href: string; label: string } }) {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/80 p-10 text-center shadow-sm backdrop-blur">
-      <span aria-hidden className="oc-bob text-5xl">
+      <span aria-hidden className="oc-bob text-5xl text-emerald-800">
         {icon}
       </span>
       <h1 className="text-2xl font-bold">{title}</h1>

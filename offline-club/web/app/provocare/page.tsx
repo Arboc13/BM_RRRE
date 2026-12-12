@@ -3,7 +3,7 @@ import { PageShell } from "@/app/_ui/PageShell";
 import ChallengeView from "./ChallengeView";
 
 export const metadata: Metadata = {
-  title: "Provocarea fără telefon · Offline Club",
+  title: "Provocarea fără telefon · OutThere",
 };
 
 export default function ChallengePage() {

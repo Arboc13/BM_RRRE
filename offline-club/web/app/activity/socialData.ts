@@ -46,11 +46,13 @@ export async function sendFriendRequest(supabase: SupabaseClient, to: string) {
 
 /** Accepts or declines a request sent to me. */
 export async function answerFriendRequest(supabase: SupabaseClient, id: string, accept: boolean): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("friend_requests")
     .update({ status: accept ? "accepted" : "declined" })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
   if (error) throw new SocialError("Nu am putut răspunde la cerere. Încearcă din nou.");
+  if (!data || data.length === 0) throw new SocialError("Cererea nu mai există.");
 }
 
 /** Invites I sent for one activity. */

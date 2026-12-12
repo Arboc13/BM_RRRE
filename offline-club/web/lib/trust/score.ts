@@ -8,15 +8,17 @@ import { trustLevel, type TrustLevel } from './levels';
  *   Kept for existing callers (app/api/impressions).
  * - computeTrustScoreV2 / trustScoreBreakdownV2: the rules the database applies
  *   (private.compute_trust in supabase/migrations/20261212000012_trust_rules.sql): no face
- *   verification bonus (v2 has no face check), -5 per late withdrawal. Prefer these.
+ *   verification bonus (v2 has no face check) and no ID bonus (no column yet). Prefer these;
+ *   lib/profile/trust.ts uses them for your own profile.
  */
 export interface TrustInput {
   /** Only counted by the original rules; ignored by the V2 (database) rules. */
   faceVerified?: boolean;
+  /** Only verified activities where the user confirmed with a code and is not a no-show. */
   verifiedActivitiesCount?: number;
   positiveImpressionsCount?: number;
   accountAgeDays?: number;
-  /** Future: ID verification through a specialised provider. */
+  /** Future: ID verification through a specialised provider. Ignored by the V2 (database) rules. */
   idVerified?: boolean;
   /** Unannounced absences from accepted activities. */
   noShowCount?: number;
@@ -83,7 +85,7 @@ function clamp(n: number): number {
   return Math.min(TRUST_POINTS.max, Math.max(TRUST_POINTS.min, n));
 }
 
-function breakdown(input: TrustInput, faceBonus: boolean): TrustBreakdown {
+function breakdown(input: TrustInput): TrustBreakdown {
   const P = TRUST_POINTS;
   const activities = count(input.verifiedActivitiesCount);
   const impressions = count(input.positiveImpressionsCount);
@@ -92,7 +94,7 @@ function breakdown(input: TrustInput, faceBonus: boolean): TrustBreakdown {
   const late = count(input.lateWithdrawalsCount);
 
   const all: TrustContribution[] = [
-    { key: 'faceVerified', label: 'Verificare facială', points: faceBonus && input.faceVerified ? P.faceVerified : 0 },
+    { key: 'faceVerified', label: 'Verificare facială', points: input.faceVerified ? P.faceVerified : 0 },
     {
       key: 'verifiedActivities',
       label: `Activități verificate (${activities})`,
@@ -133,7 +135,7 @@ function result({ score }: TrustBreakdown, input: TrustInput): TrustResult {
 
 /** Original rules: every non-zero contribution, in points-table order (face verification counts). */
 export function trustScoreBreakdown(input: TrustInput): TrustBreakdown {
-  return breakdown(input, true);
+  return breakdown(input);
 }
 
 /** Original rules: the 0–100 trust score, its level and whether the account is suspended. */
@@ -141,9 +143,9 @@ export function computeTrustScore(input: TrustInput): TrustResult {
   return result(trustScoreBreakdown(input), input);
 }
 
-/** Database rules (private.compute_trust): like trustScoreBreakdown, without the face verification bonus. */
+/** Database rules (private.compute_trust): like trustScoreBreakdown, without the face and ID bonuses. */
 export function trustScoreBreakdownV2(input: TrustInput): TrustBreakdown {
-  return breakdown(input, false);
+  return breakdown({ ...input, faceVerified: false, idVerified: false });
 }
 
 /** Database rules (private.compute_trust): the score profiles.trust_score holds. */

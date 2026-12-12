@@ -142,7 +142,7 @@ describe('selectPicks / buildCards', () => {
       kind: 'person',
       name: 'Bogdan',
       subtitle: '25 ani · Cluj-Napoca',
-      trustLevel: 'Verificat',
+      trustLevel: 'Membru de bază',
       distanceKm: 3,
       sharedHobbies: ['alergare', 'șah'],
       topImpressionTags: ['punctual'],
