@@ -51,7 +51,9 @@ async function loadAll(id: string): Promise<Loaded> {
 
   const codeRelevant = card.status === "confirmed" || card.status === "verified";
   const [mine, confirmedIds, myCode] = await Promise.all([
-    loadMyParticipations(supabase, userId, [card.id]).then((m) => m.get(card.id) ?? null),
+    loadMyParticipations(supabase, userId, [card.id])
+      .then((m) => m.get(card.id) ?? null)
+      .catch(() => null),
     loadConfirmedUserIds(supabase, card.id).catch(() => new Set<string>()),
     codeRelevant ? loadMyCode(supabase, card.id).catch(() => null) : Promise.resolve(null),
   ]);
@@ -67,12 +69,15 @@ export function ActivityView() {
   const [error, setError] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useState<"confirmed" | "verified" | null>(null);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<Loaded | null> => {
     try {
-      setData(await loadAll(id));
+      const fresh = await loadAll(id);
+      setData(fresh);
       setError(null);
+      return fresh;
     } catch {
       setError("Nu am putut încărca activitatea. Reîncarcă pagina.");
+      return null;
     }
   }, [id]);
 
@@ -110,8 +115,21 @@ export function ActivityView() {
         await reload();
       }}
       onVerified={async () => {
-        await reload();
-        setCelebrate("verified");
+        const nowIso = new Date().toISOString();
+        setData((cur) => {
+          if (!cur || !cur.card || !cur.userId) return cur;
+          const nextConfirmed = new Set(cur.confirmedIds);
+          nextConfirmed.add(cur.userId);
+          return {
+            ...cur,
+            confirmedIds: nextConfirmed,
+            mine: cur.mine
+              ? { ...cur.mine, confirmed_at: cur.mine.confirmed_at ?? nowIso, no_show: false }
+              : { activity_id: cur.card.id, confirmed_at: nowIso, no_show: false },
+          };
+        });
+        const fresh = await reload();
+        if (fresh?.card?.status === "verified") setCelebrate("verified");
       }}
     />
   );
