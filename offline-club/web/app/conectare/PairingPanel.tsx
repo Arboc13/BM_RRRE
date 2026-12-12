@@ -1,4 +1,5 @@
 "use client";
+import { HashIcon, LockIcon, PhoneIcon, PhoneOffIcon, PhonePairIcon, UnlockIcon } from "@/app/_ui/icons";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -30,17 +31,17 @@ interface PhoneState {
 
 const STEPS = [
   {
-    icon: "📲",
+    icon: <PhonePairIcon />,
     title: "Instalează aplicația",
     body: "Aplicația Offline Club pentru Android. Momentan o primești de la echipă, ca fișier APK.",
   },
   {
-    icon: "🔓",
+    icon: <UnlockIcon />,
     title: "Dă acces la date",
     body: "Aplicația te duce în setări: pornești „Acces la datele de utilizare” și permiți rularea în fundal.",
   },
   {
-    icon: "🔢",
+    icon: <HashIcon />,
     title: "Scrie codul",
     body: "La pasul 2 din aplicație scrii codul de aici, în cel mult 10 minute. De acum trimite singură, o dată pe oră.",
   },
@@ -161,7 +162,7 @@ export function PairingPanel() {
         className="oc-gradient relative overflow-hidden rounded-3xl bg-gradient-to-br from-green-600 via-emerald-600 to-teal-700 p-6 text-white shadow-lg shadow-emerald-900/20 sm:p-8 lg:col-span-2"
       >
         <span aria-hidden className="oc-bob absolute -right-4 -top-2 text-[7rem] leading-none opacity-20 sm:text-[9rem]">
-          📱
+          <PhoneIcon />
         </span>
         <p className="text-sm font-semibold uppercase tracking-wide text-white/70">Pasul 3 din aplicație</p>
         <h2 id="cod-titlu" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
@@ -271,7 +272,7 @@ export function PairingPanel() {
       <Card className="oc-fade-up lg:col-span-3" style={{ animationDelay: "420ms" }}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <span className="text-3xl" aria-hidden>
-            🔒
+            <LockIcon />
           </span>
           <div>
             <h3 className="font-semibold">Ce pleacă de pe telefon</h3>
@@ -308,7 +309,7 @@ function PhoneStatus({
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-4 text-center">
         <span className="oc-bob text-5xl" aria-hidden>
-          📵
+          <PhoneOffIcon />
         </span>
         <p className="font-semibold">Niciun telefon conectat</p>
         <p className="text-sm text-stone-500">Scrie codul în aplicație. Pagina se actualizează singură.</p>
@@ -368,7 +369,7 @@ function DeviceList({
       {devices.map((d) => (
         <li key={d.id} className="flex items-center justify-between gap-3 text-sm">
           <span className="min-w-0">
-            <span className="block truncate font-medium">📱 {d.device_name || "Telefon"}</span>
+            <span className="block truncate font-medium"><PhoneIcon /> {d.device_name || "Telefon"}</span>
             <span className="text-xs text-stone-500">văzut {formatAgo(d.last_seen, now)}</span>
           </span>
           <button
