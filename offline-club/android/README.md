@@ -1,9 +1,9 @@
-# Offline Club: colectorul Android
+# OutThere: colectorul Android
 
 Aplicația de telefon doar strânge date: în fiecare oră trimite pe site ce aplicații ai folosit, din ce categorie, în ce oră și câte minute. Nu are feed și nu arată nimic altceva. E făcută pentru demo-ul live, pe un singur telefon (OC3, OC7).
 
 ## Ce face
-1. **Acces la datele de utilizare:** butonul deschide setarea Android unde pornești accesul pentru Offline Club.
+1. **Acces la datele de utilizare:** butonul deschide setarea Android unde pornești accesul pentru OutThere.
 2. **Conectare:** scrii codul de 6 caractere de pe site. Codul leagă telefonul de contul tău; pe telefon nu e nevoie de parolă.
 3. **Trimitere:** la conectare trimite ultimele 7 zile (cât păstrează Android), apoi o dată pe oră, prin WorkManager, când e internet.
 
@@ -35,3 +35,6 @@ Pe telefon: Setări → Despre telefon → apasă de 7 ori pe „Numărul versiu
 - `SupabaseApi.kt`: apelul HTTP la `submit_screen_time`, doar cu cheia anon.
 - `Sync.kt`: o trimitere și job-ul orar (WorkManager).
 - `MainActivity.kt`: singurul ecran, construit din cod (fără AppCompat).
+
+## Aspect (OC48)
+Brandul OutThere, la fel ca tema OC39 de pe site: fundal crem, verde-închis (`#1E3D30`), carduri colorate (mentă, unt, piersică), butoane-pastilă. Logo-ul e hamsterul care se uită peste cuvântul „OutThere”; iconița și hamsterii sunt copiați din `web/public/brand/` în `res/drawable-nodpi/`. Fontul e Inter (licență OFL în `res/raw/inter_license.txt`), inclus ca fișiere `.ttf` în `res/font/`, fără bibliotecă nouă. Pachetul rămâne `ro.offlineclub.collector`, ca telefoanele deja legate să nu piardă conexiunea.

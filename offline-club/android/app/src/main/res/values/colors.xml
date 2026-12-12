@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OutThere brand, same values as the site's OC39 theme (offline-club/web/app/globals.css). -->
+<resources>
+    <color name="brand_cream">#FCF6E6</color>
+    <color name="brand_ink">#1E3D30</color>
+</resources>
