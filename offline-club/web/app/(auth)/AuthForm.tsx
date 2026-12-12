@@ -12,14 +12,10 @@ const inputClass =
   "w-full rounded-xl border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/30";
 const primaryButton =
   "w-full rounded-full bg-green-700 px-6 py-3 text-base font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700";
-const secondaryButton =
-  "flex w-full items-center justify-center gap-2 rounded-full border border-foreground/20 px-6 py-3 text-base font-semibold transition-colors hover:bg-foreground/5 disabled:opacity-60";
 
-/** Email/password + Google sign-in or sign-up. `next` is already sanitized by the page. */
+/** Email/password sign-in or sign-up (email only, agreed by the team). `next` is already sanitized by the page. */
 export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -29,6 +25,11 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Read the fields at submit time instead of React state: Chrome's autofill only exposes the
+    // values after the first user gesture, so state-based forms needed a second click.
+    const form = new FormData(e.currentTarget);
+    const email = String(form.get("email") ?? "");
+    const password = String(form.get("password") ?? "");
     setError(null);
     setInfo(null);
     const problem = validateCredentials(email, password, mode);
@@ -63,22 +64,6 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
     }
   }
 
-  async function onGoogle() {
-    setError(null);
-    setBusy(true);
-    try {
-      const { error: err } = await getSupabaseBrowserClient().auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}${next}` },
-      });
-      if (err) throw err;
-      // The browser is now navigating to Google; keep the button disabled.
-    } catch (err) {
-      setError(authErrorMessage(err as { message?: string; code?: string; status?: number }));
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="flex w-full flex-col gap-6">
       <div className="flex flex-col gap-2 text-center">
@@ -88,28 +73,14 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         </p>
       </div>
 
-      <button type="button" onClick={onGoogle} disabled={busy} className={secondaryButton}>
-        <span aria-hidden className="text-lg font-bold text-green-700">
-          G
-        </span>
-        Continuă cu Google
-      </button>
-
-      <div className="flex items-center gap-3 text-sm text-foreground/50">
-        <span className="h-px flex-1 bg-foreground/15" />
-        sau cu email
-        <span className="h-px flex-1 bg-foreground/15" />
-      </div>
-
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm font-medium">
           Email
           <input
             type="email"
+            name="email"
             autoComplete="email"
             inputMode="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
             className={inputClass}
             placeholder="nume@exemplu.ro"
           />
@@ -118,9 +89,8 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
           Parolă
           <input
             type="password"
+            name="password"
             autoComplete={isSignup ? "new-password" : "current-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
             className={inputClass}
             placeholder={isSignup ? `Cel puțin ${MIN_PASSWORD} caractere` : ""}
           />
