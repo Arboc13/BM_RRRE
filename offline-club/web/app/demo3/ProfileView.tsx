@@ -1,6 +1,9 @@
+'use client';
+
 import { TRUST_LEVEL_LABELS, TRUST_LEVEL_MIN_SCORE, TRUST_LEVELS, trustLevel } from '@/lib/trust/levels';
 import { CATEGORY_LABELS, HOBBY_LABELS, personById, type Me } from '@/lib/demo3/data';
 import { dayName, formatDays, formatMinutes, formatWindow, trustBreakdown, usageGrid } from '@/lib/demo3/feed';
+import { useCountUp } from './motion';
 import { Avatar, Card, CardTitle, Toggle } from './ui';
 
 const STYLE_LABELS = { introvert: 'introvertit', middle: 'la mijloc', extrovert: 'extrovertit' } as const;
@@ -14,6 +17,8 @@ interface Props {
 
 export default function ProfileView({ me, friends, sameGenderOnly, setSameGenderOnly }: Props) {
   const trust = trustBreakdown(me);
+  const minutesShown = useCountUp(me.minutesWon, 900);
+  const trustShown = useCountUp(trust.total, 900);
   const level = trustLevel(trust.total);
   const nextLevel = TRUST_LEVELS[TRUST_LEVELS.indexOf(level) + 1];
   const grid = usageGrid(me.habits);
@@ -75,8 +80,8 @@ export default function ProfileView({ me, friends, sameGenderOnly, setSameGender
                       <td
                         key={h}
                         title={`${dayName(d)}, ${h}:00 · ${m} min`}
-                        className="h-5 min-w-4 rounded-[3px]"
-                        style={{ backgroundColor: m === 0 ? '#f5f5f4' : `rgba(21, 128, 61, ${0.1 + (m / 60) * 0.9})` }}
+                        className="oc-pop h-5 min-w-4 rounded-[3px] transition-transform hover:scale-125"
+                        style={{ animationDelay: `${(d * 24 + h) * 4}ms`, backgroundColor: m === 0 ? '#f5f5f4' : `rgba(21, 128, 61, ${0.1 + (m / 60) * 0.9})` }}
                       />
                     ))}
                   </tr>
@@ -104,16 +109,16 @@ export default function ProfileView({ me, friends, sameGenderOnly, setSameGender
       </div>
 
       <aside className="flex flex-col gap-4">
-        <Card className="bg-gradient-to-br from-green-700 to-emerald-800 text-white">
+        <Card className="oc-gradient border-0 bg-gradient-to-br from-green-600 via-emerald-700 to-teal-800 text-white shadow-lg shadow-green-900/20">
           <p className="text-sm text-white/80">Timp câștigat</p>
-          <p className="mt-1 text-4xl font-bold tracking-tight">{formatMinutes(me.minutesWon)}</p>
+          <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{formatMinutes(minutesShown)}</p>
           <p className="mt-1 text-sm text-white/80">din obiceiurile vechi, înlocuite cu activități reale, luna asta</p>
         </Card>
 
         <Card>
           <CardTitle aside={<span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">{TRUST_LEVEL_LABELS[level]}</span>}>Încredere</CardTitle>
           <div className="h-2 rounded-full bg-stone-100">
-            <div className="h-2 rounded-full bg-green-600 transition-all" style={{ width: `${trust.total}%` }} />
+            <div className="h-2 rounded-full bg-gradient-to-r from-green-600 to-emerald-400" style={{ width: `${trustShown}%` }} />
           </div>
           <p className="mt-2 text-xs text-stone-500">
             {nextLevel ? `Încă ${TRUST_LEVEL_MIN_SCORE[nextLevel] - trust.total} puncte până la „${TRUST_LEVEL_LABELS[nextLevel]}”.` : 'Nivelul maxim.'} Ceilalți văd doar nivelul, nu cifra.
@@ -136,7 +141,7 @@ export default function ProfileView({ me, friends, sameGenderOnly, setSameGender
           <CardTitle>Insigne</CardTitle>
           <ul className="grid grid-cols-3 gap-2">
             {badges.map((b) => (
-              <li key={b.label} className={`flex flex-col items-center gap-1 rounded-xl p-2 text-center ${b.on ? 'bg-amber-50' : 'bg-stone-50 opacity-40 grayscale'}`}>
+              <li key={b.label} className={`oc-lift flex flex-col items-center gap-1 rounded-xl p-2 text-center ${b.on ? 'oc-pop bg-amber-50' : 'bg-stone-50 opacity-40 grayscale'}`}>
                 <span className="text-2xl" aria-hidden>{b.icon}</span>
                 <span className="text-[11px] leading-tight">{b.label}</span>
               </li>

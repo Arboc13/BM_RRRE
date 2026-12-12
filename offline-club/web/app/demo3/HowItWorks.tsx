@@ -36,8 +36,8 @@ export default function HowItWorks() {
         <p className="mt-1 max-w-2xl text-stone-500">Nu-ți luăm ce-ți place, îl mutăm în lumea reală. Screen time-ul decide ce îți propunem și când, nu cine e mai bun.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {STEPS.map((s) => (
-          <Card key={s.title}>
+        {STEPS.map((s, i) => (
+          <Card key={s.title} lift className="oc-fade-up" style={{ animationDelay: `${i * 90}ms` }}>
             <h2 className="mb-2 font-semibold">{s.title}</h2>
             <p className="text-sm text-stone-600">{s.text}</p>
           </Card>

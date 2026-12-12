@@ -5,6 +5,7 @@ import { IMPRESSION_TAGS } from '@/lib/trust/impressions';
 import { CATEGORY_LABELS, HOBBY_LABELS, meetingCode, personById, placeById, type Me, type Person } from '@/lib/demo3/data';
 import { cancelDeadline, formatMinutes, formatWhen, habitOverlapMinutes, type ScoredActivity } from '@/lib/demo3/feed';
 import type { ActivityActions, ActivityState } from './types';
+import { Confetti } from './motion';
 import { ACTIVITY_EMOJI, Avatar, CATEGORY_STYLES, TrustBadge } from './ui';
 
 const QUICK_TAGS = IMPRESSION_TAGS.filter((t) => ['punctual', 'friendly', 'funny', 'good_energy', 'team_player', 'easy_to_talk'].includes(t.key));
@@ -28,20 +29,22 @@ export default function ActivityPanel({ scored, me, state, friends, actions }: P
   const style = CATEGORY_STYLES[activity.category];
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm">
-      <div className={`relative bg-gradient-to-br ${style.banner} px-6 pb-6 pt-5 text-white sm:px-8`}>
-        <div className="flex items-start justify-between gap-4">
+    <article className="overflow-hidden rounded-3xl border border-white/60 bg-white/90 shadow-xl shadow-stone-900/5 backdrop-blur">
+      <div className={`oc-gradient relative overflow-hidden bg-gradient-to-br ${style.banner} px-6 pb-7 pt-5 text-white sm:px-8`}>
+        <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
+        <span aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/10" />
+        <div className="relative flex items-start justify-between gap-4">
           <div className="flex flex-wrap gap-2 text-xs font-medium">
             <span className="rounded-full bg-white/20 px-2.5 py-1">{activity.format === 'one-on-one' ? '1 la 1' : `Grup, ${activity.minParticipants}–${activity.maxParticipants} oameni`}</span>
             {activity.hobby && <span className="rounded-full bg-white/20 px-2.5 py-1">{HOBBY_LABELS[activity.hobby]}</span>}
             <StageChip state={state} />
           </div>
-          <span className="text-5xl leading-none drop-shadow-sm sm:text-6xl" aria-hidden>{ACTIVITY_EMOJI[activity.id] ?? '✨'}</span>
+          <span className="oc-bob relative text-5xl leading-none drop-shadow-md sm:text-7xl" aria-hidden>{ACTIVITY_EMOJI[activity.id] ?? '✨'}</span>
         </div>
-        <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{activity.title}</h2>
-        <p className="mt-1 max-w-xl text-sm text-white/85">{activity.blurb}</p>
+        <h2 className="relative mt-3 text-2xl font-bold tracking-tight sm:text-4xl">{activity.title}</h2>
+        <p className="relative mt-1 max-w-xl text-sm text-white/85">{activity.blurb}</p>
         {replaced > 0 && (
-          <p className="mt-4 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium">
+          <p className="relative mt-4 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium backdrop-blur-sm">
             în loc de {formatMinutes(replaced)} de {CATEGORY_LABELS[activity.category]} pe telefon
           </p>
         )}
@@ -72,7 +75,7 @@ export default function ActivityPanel({ scored, me, state, friends, actions }: P
               </li>
             )}
             {others.map((p) => (
-              <li key={p.id} className="flex items-center gap-3">
+              <li key={p.id} className="oc-pop flex items-center gap-3">
                 <Avatar id={p.id} name={p.name} />
                 <span className="text-sm font-medium">{p.name}, {p.age}</span>
                 <TrustBadge score={p.trustScore} />
@@ -83,7 +86,7 @@ export default function ActivityPanel({ scored, me, state, friends, actions }: P
         </div>
       </div>
 
-      <div className="border-t border-stone-100 bg-stone-50/60 px-6 py-5 sm:px-8">
+      <div key={state.stage} className="oc-fade-up relative border-t border-stone-100 bg-stone-50/60 px-6 py-5 sm:px-8">
         <Flow scored={scored} me={me} state={state} others={others} missing={missing} friends={friends} actions={actions} replaced={replaced} />
       </div>
     </article>
@@ -103,7 +106,7 @@ function Flow({ scored, me, state, others, missing, friends, actions, replaced }
           <p className="text-sm text-stone-600">
             {missing <= 1 ? 'Mai lipsește un singur om ca să fie confirmată.' : `Se confirmă când sunt ${activity.minParticipants} oameni.`}
           </p>
-          <button type="button" onClick={actions.join} className="rounded-full bg-green-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-green-800">
+          <button type="button" onClick={actions.join} className="oc-shine rounded-full bg-green-700 px-7 py-3 text-sm font-semibold text-white shadow-lg shadow-green-700/30 transition hover:-translate-y-0.5 hover:bg-green-800 active:scale-95">
             Mă înscriu
           </button>
         </div>
@@ -133,7 +136,7 @@ function Flow({ scored, me, state, others, missing, friends, actions, replaced }
     case 'confirmed':
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-sm font-medium text-green-800">✓ Confirmată. S-a deschis chatul de grup; se închide la 24 de ore după activitate.</p>
+          <p className="oc-pop text-sm font-medium text-green-800">✓ Confirmată. S-a deschis chatul de grup; se închide la 24 de ore după activitate.</p>
           <Chat state={state} me={me} onSend={actions.send} />
           <div>
             <DemoButton onClick={actions.arrive}>Simulează: a venit ora activității</DemoButton>
@@ -180,7 +183,8 @@ function Flow({ scored, me, state, others, missing, friends, actions, replaced }
     case 'verified':
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-sm font-medium text-green-800">
+          <Confetti />
+          <p className="oc-pop text-sm font-medium text-green-800">
             ✓ Activitate verificată · +5 la încredere{replaced > 0 ? ` · ${formatMinutes(replaced)} câștigate din obiceiul vechi` : ''}
           </p>
           <div className="flex flex-col gap-3">

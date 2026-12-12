@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORY_LABELS, type Me, type SocialStyle } from '@/lib/demo3/data';
 import {
   COMPONENT_LABELS,
@@ -14,6 +14,7 @@ import {
   type Feed,
 } from '@/lib/demo3/feed';
 import ActivityPanel from './ActivityPanel';
+import { useCountUp } from './motion';
 import type { ActivityActions, ActivityState } from './types';
 import { initialActivityState } from './types';
 import { ACTIVITY_EMOJI, Card, CardTitle, Toggle } from './ui';
@@ -39,9 +40,15 @@ interface Props {
 }
 
 export default function FeedView(props: Props) {
-  const { me, feed, index, setIndex, states, friends, actionsFor } = props;
+  const { me, feed, index, setIndex: setParentIndex, states, friends, actionsFor } = props;
   const count = feed.cards.length;
   const current = feed.cards[Math.min(index, count - 1)];
+  const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  const swipeStart = useRef<number | null>(null);
+  const setIndex = (i: number) => {
+    setDirection(i >= index ? 'next' : 'prev');
+    setParentIndex(i);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -51,7 +58,7 @@ export default function FeedView(props: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, count, setIndex]);
+  });
 
   if (!current) return <p className="text-stone-500">Nicio activitate azi cu filtrele alese.</p>;
 
@@ -76,8 +83,8 @@ export default function FeedView(props: Props) {
                 type="button"
                 onClick={() => setIndex(i)}
                 aria-current={i === index}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
-                  i === index ? 'border-green-700 bg-white shadow-sm ring-1 ring-green-700' : 'border-stone-200 bg-white/60 hover:bg-white'
+                className={`oc-lift flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2 text-left transition ${
+                  i === index ? 'border-green-700 bg-white shadow-md ring-1 ring-green-700' : 'border-stone-200/80 bg-white/60 backdrop-blur hover:bg-white'
                 }`}
               >
                 <span className="flex w-full items-center justify-between text-xs text-stone-500">
@@ -94,7 +101,26 @@ export default function FeedView(props: Props) {
           })}
         </nav>
 
+        <div className="h-1 overflow-hidden rounded-full bg-stone-200/70">
+          <div className="h-full rounded-full bg-gradient-to-r from-green-600 to-emerald-400 transition-all duration-500" style={{ width: `${((index + 1) / count) * 100}%` }} />
+        </div>
+
         <div className="relative">
+          <div
+            key={current.activity.id}
+            className={direction === 'next' ? 'oc-slide-next' : 'oc-slide-prev'}
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button, input, a')) return;
+              swipeStart.current = e.clientX;
+            }}
+            onPointerUp={(e) => {
+              if (swipeStart.current === null) return;
+              const dx = e.clientX - swipeStart.current;
+              swipeStart.current = null;
+              if (dx < -60 && index < count - 1) setIndex(index + 1);
+              if (dx > 60 && index > 0) setIndex(index - 1);
+            }}
+          >
           <ActivityPanel
             key={current.activity.id}
             scored={current}
@@ -103,11 +129,12 @@ export default function FeedView(props: Props) {
             friends={friends}
             actions={actionsFor(current.activity.id)}
           />
+          </div>
           <div className="mt-4 flex items-center justify-between">
             <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)} className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-40">
               ← Înapoi
             </button>
-            <span className="text-xs text-stone-400">săgețile de pe tastatură merg și ele</span>
+            <span className="text-xs text-stone-400">merg și săgețile de pe tastatură sau swipe</span>
             <button type="button" disabled={index === count - 1} onClick={() => setIndex(index + 1)} className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:opacity-40">
               Următoarea →
             </button>
@@ -117,7 +144,7 @@ export default function FeedView(props: Props) {
 
       <aside className="flex flex-col gap-4">
         <Card>
-          <CardTitle aside={<span className="font-mono text-2xl font-bold text-green-700">{current.score.toFixed(2).replace('.', ',')}</span>}>
+          <CardTitle aside={<ScoreNumber value={current.score} />}>
             De ce ți-o propunem
           </CardTitle>
           <ul className="flex flex-col gap-3">
@@ -130,8 +157,12 @@ export default function FeedView(props: Props) {
                   </span>
                   <span className="font-mono tabular-nums">{current.parts[k].toFixed(2).replace('.', ',')}</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-stone-100">
-                  <div className="h-1.5 rounded-full bg-green-600 transition-all" style={{ width: `${current.parts[k] * 100}%` }} />
+                <div className="h-1.5 overflow-hidden rounded-full bg-stone-100">
+                  <div
+                    key={`${current.activity.id}-${k}`}
+                    className="oc-grow-x h-1.5 rounded-full bg-gradient-to-r from-green-600 to-emerald-400"
+                    style={{ width: `${current.parts[k] * 100}%`, animationDelay: `${Object.keys(WEIGHTS).indexOf(k) * 90}ms` }}
+                  />
                 </div>
                 <span className="text-[11px] text-stone-400">{COMPONENT_LABELS[k].hint}</span>
               </li>
@@ -190,4 +221,9 @@ export default function FeedView(props: Props) {
       </aside>
     </div>
   );
+}
+
+function ScoreNumber({ value }: { value: number }) {
+  const shown = useCountUp(value);
+  return <span className="font-mono text-3xl font-bold tabular-nums text-green-700">{shown.toFixed(2).replace('.', ',')}</span>;
 }

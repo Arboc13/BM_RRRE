@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { TRUST_LEVEL_LABELS, trustLevel, type TrustLevel } from '@/lib/trust/levels';
 import type { Category } from '@/lib/demo3/data';
 
@@ -27,8 +27,12 @@ export function TrustBadge({ score }: { score: number }) {
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${LEVEL_STYLES[level]}`}>{TRUST_LEVEL_LABELS[level]}</span>;
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-sm ${className}`}>{children}</section>;
+export function Card({ children, className = '', lift = false, style }: { children: ReactNode; className?: string; lift?: boolean; style?: CSSProperties }) {
+  return (
+    <section style={style} className={`rounded-2xl border border-white/70 bg-white/80 p-5 shadow-sm shadow-stone-900/5 backdrop-blur ${lift ? 'oc-lift' : ''} ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function CardTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {

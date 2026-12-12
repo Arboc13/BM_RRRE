@@ -4,8 +4,10 @@ import { useMemo, useRef, useState } from 'react';
 import { ACTIVITIES, ANDREI, WAITLIST, meetingCode, personById, placeById, type Me, type SocialStyle } from '@/lib/demo3/data';
 import { buildFeed, formatMinutes, formatTime, habitOverlapMinutes, trustBreakdown, formatWhen } from '@/lib/demo3/feed';
 import { IMPRESSION_TAGS } from '@/lib/trust/impressions';
+import './demo3.css';
 import FeedView from './FeedView';
 import HowItWorks from './HowItWorks';
+import { Backdrop } from './motion';
 import PlacesView from './PlacesView';
 import ProfileView from './ProfileView';
 import { initialActivityState, type ActivityActions, type ActivityState } from './types';
@@ -132,11 +134,12 @@ export default function DemoV3() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/85 backdrop-blur">
+    <div className="relative min-h-screen bg-stone-50 text-stone-900">
+      <Backdrop />
+      <header className="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm shadow-stone-900/5 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-green-700 text-sm font-bold text-white">O</span>
+            <span className="oc-pulse flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-green-600 to-emerald-700 text-sm font-bold text-white">O</span>
             <span className="text-lg font-bold tracking-tight">Offline Club</span>
             <span className="hidden rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 sm:inline">demo · date inventate</span>
           </div>
@@ -147,7 +150,7 @@ export default function DemoV3() {
                 type="button"
                 onClick={() => setTab(t.key)}
                 aria-current={tab === t.key}
-                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${tab === t.key ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`}
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-300 ${tab === t.key ? 'bg-stone-900 text-white shadow-md' : 'text-stone-600 hover:bg-white/80'}`}
               >
                 {t.label}
               </button>
@@ -157,7 +160,7 @@ export default function DemoV3() {
             type="button"
             onClick={() => setNotification(true)}
             title="Simulează notificarea de la începutul intervalului"
-            className="hidden rounded-full border border-stone-200 px-3 py-1.5 text-sm hover:bg-stone-100 md:block"
+            className="hidden rounded-full border border-stone-200 bg-white/70 px-3 py-1.5 text-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md md:block"
           >
             🔔 Simulează notificarea
           </button>
@@ -169,7 +172,7 @@ export default function DemoV3() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <main key={tab} className="oc-fade-up relative mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {tab === 'feed' && (
           <FeedView
             me={me}
@@ -190,12 +193,12 @@ export default function DemoV3() {
         {tab === 'how' && <HowItWorks />}
       </main>
 
-      <footer className="mx-auto max-w-7xl px-4 pb-10 text-center text-sm text-stone-400 sm:px-6">
+      <footer className="relative mx-auto max-w-7xl px-4 pb-10 text-center text-sm text-stone-400 sm:px-6">
         Atât pentru azi. Ne vedem offline.
       </footer>
 
       {notification && notifyActivity && (
-        <div role="alert" className="fixed right-4 top-20 z-30 w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-stone-200 bg-white/95 p-4 shadow-xl backdrop-blur">
+        <div role="alert" className="oc-notify fixed right-4 top-20 z-30 w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-stone-200 bg-white/95 p-4 shadow-xl backdrop-blur">
           <div className="flex items-center gap-2 text-xs text-stone-500">
             <span className="flex h-5 w-5 items-center justify-center rounded bg-green-700 text-[10px] font-bold text-white">O</span>
             Offline Club · acum
@@ -213,7 +216,7 @@ export default function DemoV3() {
       )}
 
       {toast && (
-        <div role="status" className="fixed inset-x-4 bottom-6 z-30 mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full bg-stone-900 px-5 py-2.5 text-center text-sm font-medium text-white shadow-lg">
+        <div key={toast} role="status" className="oc-toast fixed inset-x-4 bottom-6 z-30 mx-auto w-fit max-w-[calc(100vw-2rem)] rounded-full bg-stone-900 px-5 py-2.5 text-center text-sm font-medium text-white shadow-lg">
           {toast}
         </div>
       )}

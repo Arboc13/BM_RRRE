@@ -13,10 +13,10 @@ export default function PlacesView() {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {places.map((p) => {
+        {places.map((p, i) => {
           const count = ACTIVITIES.filter((a) => a.placeId === p.id).length;
           return (
-            <Card key={p.id} className="flex flex-col gap-2">
+            <Card key={p.id} lift className="oc-fade-up flex flex-col gap-2" style={{ animationDelay: `${i * 60}ms` }}>
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-semibold">{p.name}</h2>
                 <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${p.partner ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-600'}`}>
