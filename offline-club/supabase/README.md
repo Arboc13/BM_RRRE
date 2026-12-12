@@ -12,6 +12,7 @@ Apply in filename order:
 | `migrations/20261212000002_social_tables.sql` | friend_requests, blocks, activities, activity_participants, impressions, reports, daily_suggestions |
 | `migrations/20261212000003_rls.sql` | RLS on every table, helper functions, `public_profiles` view |
 | `migrations/20261212000004_rpc.sql` | `create_pairing_code`, `submit_screen_time`, `mark_face_verified`, `my_confirm_code`, `confirm_activity_code` |
+| `migrations/20261212000005_table_grants.sql` | Explicit table privileges for `authenticated` and `service_role` (new Supabase projects don't grant them by default); RLS still decides row access |
 
 Schema changes after merge = **new** migration files only. Never edit a migration that has already been applied.
 
