@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   POINT_REASONS,
@@ -102,7 +103,7 @@ function PointsView({ data, summary }: { data: PointsData; summary: PointsSummar
                   <span className="block font-medium">{d.title}</span>
                   <span className="block truncate text-xs text-stone-500">{meta}</span>
                 </span>
-                <span className={`shrink-0 font-mono tabular-nums ${e.amount < 0 ? "text-red-700" : "text-green-800"}`}>
+                <span className={`shrink-0 font-mono tabular-nums ${e.amount < 0 ? "text-stone-500" : "text-green-800"}`}>
                   {e.amount < 0 ? `−${Math.abs(e.amount)}` : `+${e.amount}`}
                 </span>
               </li>
@@ -120,6 +121,13 @@ function PointsView({ data, summary }: { data: PointsData; summary: PointsSummar
           {showAll ? "Arată mai puțin" : `Tot istoricul (${events.length})`}
         </button>
       )}
+
+      <Link
+        href="/magazin"
+        className="mt-3 flex items-center justify-center gap-2 rounded-full border-2 border-ink px-4 py-2 text-sm font-bold text-ink transition hover:bg-stone-100"
+      >
+        <Coin /> Magazinul hamsterului
+      </Link>
 
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-xs font-medium text-stone-600">Cum se câștigă</summary>

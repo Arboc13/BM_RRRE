@@ -62,6 +62,8 @@ export interface PointsSummary {
   balance: number;
   /** Everything ever earned (positive amounts). */
   earned: number;
+  /** Spent in the hamster shop (OC50), as a positive number. */
+  spent: number;
   byReason: Record<PointReason, { count: number; points: number }>;
   streakWeeks: number;
   peopleMet: number;
@@ -71,16 +73,18 @@ export function summarizePoints(events: readonly PointEvent[], today: Date): Poi
   const byReason = Object.fromEntries(POINT_REASONS.map((r) => [r, { count: 0, points: 0 }])) as PointsSummary["byReason"];
   let balance = 0;
   let earned = 0;
+  let spent = 0;
   for (const e of events) {
     balance += e.amount;
     if (e.amount > 0) earned += e.amount;
+    else spent -= e.amount;
     if (isPointReason(e.reason)) {
       byReason[e.reason].count++;
       byReason[e.reason].points += e.amount;
     }
   }
   const weeks = events.filter((e) => e.reason === "offline_week").map((e) => e.ref);
-  return { balance, earned, byReason, streakWeeks: streakWeeks(weeks, today), peopleMet: byReason.first_meeting.count };
+  return { balance, earned, spent, byReason, streakWeeks: streakWeeks(weeks, today), peopleMet: byReason.first_meeting.count };
 }
 
 export interface PointsContext {
@@ -88,6 +92,8 @@ export interface PointsContext {
   titles: Readonly<Record<string, string>>;
   /** Display names by user id (only people visible to you). */
   names: Readonly<Record<string, string>>;
+  /** Hamster shop item names by id, for purchases. */
+  items?: Readonly<Record<string, string>>;
 }
 
 /** One line of the history: what happened, and where or with whom when we know it. */
@@ -104,6 +110,8 @@ export function describeEvent(e: PointEvent, ctx: PointsContext): { title: strin
       return { title: "Săptămână cu cel puțin o ieșire", detail: formatWeek(e.ref) };
     case "screen_time_drop":
       return { title: "Mai puțin timp pe telefon", detail: `${formatWeek(e.ref)}, față de săptămâna dinainte` };
+    case "shop_purchase":
+      return { title: "Cumpărat din magazin", detail: ctx.items?.[e.ref] };
     default:
       return { title: "Bănuți" };
   }

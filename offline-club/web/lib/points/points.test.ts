@@ -122,6 +122,14 @@ describe("summarizePoints", () => {
     expect(s.peopleMet).toBe(2);
   });
 
+  it("takes purchases off the balance but not off what was earned", () => {
+    const s = summarizePoints(
+      [ev(), ev({ reason: "shop_purchase", amount: -25, ref: "neck-scarf", activity_id: null })],
+      new Date(2026, 11, 12),
+    );
+    expect(s).toMatchObject({ balance: 5, earned: 30, spent: 25 });
+  });
+
   it("is all zeros with no events", () => {
     const s = summarizePoints([], new Date(2026, 11, 12));
     expect(s.balance).toBe(0);
@@ -156,6 +164,15 @@ describe("describeEvent", () => {
     expect(describeEvent(ev({ reason: "screen_time_drop", amount: 15, ref: "2026-W50", activity_id: null }), ctx).detail).toBe(
       "7–13 dec., față de săptămâna dinainte",
     );
+  });
+
+  it("names the item for a purchase", () => {
+    const e = ev({ reason: "shop_purchase", amount: -60, ref: "hat-beanie", activity_id: null });
+    expect(describeEvent(e, { ...ctx, items: { "hat-beanie": "Căciulă" } })).toEqual({
+      title: "Cumpărat din magazin",
+      detail: "Căciulă",
+    });
+    expect(describeEvent(e, ctx).detail).toBeUndefined();
   });
 
   it("does not crash on a reason it does not know", () => {
