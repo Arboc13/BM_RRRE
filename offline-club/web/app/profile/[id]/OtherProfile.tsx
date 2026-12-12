@@ -10,7 +10,8 @@ import { TRUST_LEVELS, deriveBadges, type Badge, type TrustLevel } from "@/lib/t
 import { SOCIAL_STYLE_LABELS, profileHobbies, topImpressionTags, type HobbyRow, type TagCount } from "@/lib/profile";
 import type { ImpressionSummary } from "@/app/api/impressions/types";
 import { Card, CardTitle } from "../../_ui/ui";
-import { Avatar, BadgeGrid, Chips, LevelChip, Loading, ProblemCard, TagList } from "../parts";
+import { BadgeGrid, Chips, LevelChip, Loading, ProblemCard, TagList } from "../parts";
+import { ProfileHamster } from "../../magazin/ProfileHamster";
 
 /**
  * Someone else's profile, from public_profiles only: level, badges, impressions and shared
@@ -109,7 +110,7 @@ export function OtherProfile() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-4">
-        <Avatar id={profile.id} name={profile.display_name} size="xl" />
+        <ProfileHamster userId={profile.id} name={profile.display_name} />
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{profile.display_name}</h1>
           {facts.length > 0 && <p className="mt-1 text-stone-600">{facts.join(" · ")}</p>}

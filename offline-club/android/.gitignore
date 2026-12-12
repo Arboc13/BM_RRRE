@@ -1,0 +1,13 @@
+# Local only: SDK path and the Supabase URL / anon key for this machine.
+local.properties
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+.kotlin/
+captures/
+*.apk
+*.aab
+*.jks
+*.keystore

@@ -15,7 +15,7 @@ const LINKS = [
   { href: "/conectare", label: "Telefon" },
 ];
 
-/** Top bar in the /demo3 style: logo, pill navigation, signed-in user. */
+/** Top bar: logo, pill navigation, signed-in user. */
 export function SiteHeader({ active }: { active: string }) {
   const { user } = useSession();
   const router = useRouter();
@@ -29,7 +29,7 @@ export function SiteHeader({ active }: { active: string }) {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm shadow-stone-900/5 backdrop-blur-xl">
+    <header className="sticky top-0 z-20 border-b border-stone-200 bg-stone-50">
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
         <Logo href="/panou" />
         <nav className="flex flex-1 gap-1 overflow-x-auto">
@@ -39,7 +39,7 @@ export function SiteHeader({ active }: { active: string }) {
               href={l.href}
               aria-current={active === l.href ? "page" : undefined}
               className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-300 ${
-                active === l.href ? "bg-stone-900 text-white shadow-md" : "text-stone-600 hover:bg-white/80"
+                active === l.href ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"
               }`}
             >
               {l.label}
@@ -61,7 +61,7 @@ export function SiteHeader({ active }: { active: string }) {
           type="button"
           onClick={signOut}
           disabled={busy}
-          className="rounded-full border border-stone-200 bg-white/70 px-3 py-1.5 text-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md disabled:opacity-60"
+          className="rounded-full border-2 border-stone-900 bg-transparent px-3.5 py-1.5 text-sm font-semibold transition hover:bg-stone-900 hover:text-white disabled:opacity-60"
         >
           {busy ? "Se iese…" : "Ieși"}
         </button>
