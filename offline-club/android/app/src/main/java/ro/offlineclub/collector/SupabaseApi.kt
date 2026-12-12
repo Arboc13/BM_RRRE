@@ -32,7 +32,7 @@ class SupabaseApi(private val baseUrl: String, private val anonKey: String) {
     fun submit(token: String, rows: List<HourRow>, categoryOf: (String) -> String?): Int {
         var stored = 0
         val categories = HashMap<String, String?>()
-        for (chunk in rows.chunked(MAX_ROWS)) {
+        for (chunk in chunkByHour(rows)) {
             val payload = JSONArray()
             for (r in chunk) {
                 val category = categories.getOrPut(r.packageName) { categoryOf(r.packageName) }
@@ -82,6 +82,24 @@ class SupabaseApi(private val baseUrl: String, private val anonKey: String) {
 
     companion object {
         const val MAX_ROWS = 4000
+
+        /**
+         * Splits rows into uploads of at most [MAX_ROWS], never splitting one (day, hour): the server
+         * replaces every hour it receives, so half an hour in one upload would be overwritten by the other.
+         */
+        fun chunkByHour(rows: List<HourRow>): List<List<HourRow>> {
+            val chunks = mutableListOf<MutableList<HourRow>>()
+            var current = mutableListOf<HourRow>()
+            for (hour in rows.groupBy { it.day to it.hour }.values) {
+                if (current.isNotEmpty() && current.size + hour.size > MAX_ROWS) {
+                    chunks += current
+                    current = mutableListOf()
+                }
+                current.addAll(hour)
+            }
+            if (current.isNotEmpty()) chunks += current
+            return chunks
+        }
 
         fun fromBuildConfig() = SupabaseApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY)
     }
