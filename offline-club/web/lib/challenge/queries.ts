@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadMyActivities, type ActivityCard, type Suggestion, type SuggestionReason } from "@/lib/activities";
 import { buildHabitProfile, type ScreenTimeRow } from "@/lib/habits";
-import { questionnaireHabits, type OnboardingAnswers } from "@/lib/profile";
-import { timeWonMinutes, type HabitWindow } from "./logic";
+import { questionnaireHabits, verifiedMinutes, type OnboardingAnswers } from "@/lib/profile";
+import { localDay } from "@/lib/usage";
+import type { HabitWindow } from "./logic";
 
 /* Supabase calls for the challenge (migration 0010) and the time-won intro. */
 
@@ -27,12 +28,6 @@ export class ChallengeError extends Error {}
 
 function challengeError(error: { message?: string; code?: string }): ChallengeError {
   return new ChallengeError(error.code === "P0001" && error.message ? error.message : "Nu am reușit. Încearcă din nou.");
-}
-
-const pad = (n: number) => String(n).padStart(2, "0");
-/** Local calendar day "YYYY-MM-DD". */
-export function localDay(d: Date = new Date()): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** The latest challenge of the signed-in user, or null. */
@@ -63,9 +58,22 @@ export const respondChallenge = (supabase: SupabaseClient, id: string, accept: b
 /** Checks the phone use; returns succeeded / failed, or accepted while still running. */
 export const finishChallenge = (supabase: SupabaseClient, id: string) => call(supabase, "finish_challenge", { p_challenge: id });
 
-/** Demo: success without checking the phone. */
+/** Demo: success without checking the phone. Refused by the database unless demo mode is on. */
 export const simulateChallengeSuccess = (supabase: SupabaseClient, id: string) =>
   call(supabase, "simulate_challenge_success", { p_challenge: id });
+
+/** Whether the demo buttons may be shown (private.app_settings, migration 0022). Off on error. */
+export async function loadDemoMode(supabase: SupabaseClient): Promise<boolean> {
+  const { data, error } = await supabase.rpc("demo_mode");
+  return !error && data === true;
+}
+
+/** Whether the signed-in user has a paired phone (RLS: own device tokens only). */
+export async function hasPairedPhone(supabase: SupabaseClient): Promise<boolean> {
+  const { count, error } = await supabase.from("device_tokens").select("id", { count: "exact", head: true });
+  if (error) throw error;
+  return (count ?? 0) > 0;
+}
 
 export interface ChallengeContext {
   maxActivityHour: number;
@@ -159,5 +167,5 @@ export async function loadBonusSuggestions(supabase: SupabaseClient, day: string
 
 /** Minutes won offline: verified activities the user took part in. */
 export async function loadTimeWon(supabase: SupabaseClient): Promise<number> {
-  return timeWonMinutes(await loadMyActivities(supabase));
+  return verifiedMinutes(await loadMyActivities(supabase));
 }

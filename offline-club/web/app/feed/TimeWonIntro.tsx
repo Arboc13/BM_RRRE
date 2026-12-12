@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { countUp, loadTimeWon, splitMinutes } from "@/lib/challenge";
-import { useDialogFocus } from "@/lib/challenge/useDialogFocus";
-import { useReducedMotion } from "@/lib/challenge/useReducedMotion";
+import { loadTimeWon, splitMinutes } from "@/lib/challenge";
+import { useDialogFocus } from "@/app/_ui/useDialogFocus";
+import { useReducedMotion } from "@/app/_ui/useReducedMotion";
 import { formatMinutes } from "@/lib/habits";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { ClockIcon, CloseIcon, SparkleIcon } from "@/app/_ui/icons";
 import { Card } from "@/app/_ui/ui";
+import { useCountUp } from "@/app/profile/parts";
 
 /** Shown once per browser session (docs/flux.md, "La deschidere"). */
 const SESSION_KEY = "oc-time-won-intro";
@@ -70,25 +72,14 @@ function message(minutes: number): string {
 function Overlay({ minutes, onClose }: { minutes: number; onClose: () => void }) {
   const titleId = useId();
   const ref = useDialogFocus(true, onClose);
-  const [progress, setProgress] = useState(0);
+  const shown = useCountUp(minutes, COUNT_MS);
 
   useEffect(() => {
-    let frame = 0;
-    const start = performance.now();
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / COUNT_MS);
-      setProgress(p);
-      if (p < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
     const timer = window.setTimeout(onClose, SHOW_MS);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
+    return () => window.clearTimeout(timer);
   }, [onClose]);
 
-  const { hours, minutes: mins } = splitMinutes(countUp(minutes, progress));
+  const { hours, minutes: mins } = splitMinutes(shown);
 
   return (
     <div
@@ -119,7 +110,9 @@ function Overlay({ minutes, onClose }: { minutes: number; onClose: () => void })
         </p>
       ) : (
         <p aria-hidden className="oc-pop max-w-md text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
-          <span className="oc-bob mb-3 block text-6xl">🌱</span>
+          <span className="oc-bob mb-3 block text-6xl text-green-700">
+            <SparkleIcon />
+          </span>
           Prima ta oră offline te așteaptă azi.
         </p>
       )}
@@ -145,7 +138,7 @@ function StaticLine({ minutes, onClose }: { minutes: number; onClose: () => void
     <Card className="mb-6 flex items-center justify-between gap-4">
       <p className="text-stone-700" role="status">
         <span aria-hidden className="mr-2">
-          {minutes > 0 ? "⏱️" : "🌱"}
+          {minutes > 0 ? <ClockIcon /> : <SparkleIcon />}
         </span>
         {message(minutes)}
       </p>
@@ -155,7 +148,7 @@ function StaticLine({ minutes, onClose }: { minutes: number; onClose: () => void
         aria-label="Ascunde"
         className="shrink-0 rounded-full px-3 py-1 text-sm text-stone-500 hover:bg-white hover:text-stone-800"
       >
-        ✕
+        <CloseIcon />
       </button>
     </Card>
   );
