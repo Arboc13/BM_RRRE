@@ -3,7 +3,8 @@
  * - minutes per category, for every hour of every weekday, averaged over the last 14 days;
  * - a habit is a category and a 2-hour window with more than 45 minutes on average,
  *   on at least 3 days of the week;
- * - each person has 1–3 habits; with too little phone data they come from the questionnaire.
+ * - each person has at most 5 habits, the most frequent first (docs/functionalitati.md:
+ *   "Maximum 5 obiceiuri, cele mai dese"); with too little phone data they come from the questionnaire.
  * Nobody is ranked by screen time: habits only decide what we propose and when.
  */
 import { habitCategoryOf, type HabitCategory } from './categories';
@@ -37,7 +38,7 @@ export const WINDOW_DAYS = 14;
 export const WINDOW_HOURS = 2;
 export const MIN_WINDOW_MINUTES = 45;
 export const MIN_DAYS_PER_WEEK = 3;
-export const MAX_HABITS = 3;
+export const MAX_HABITS = 5;
 /** Fewer days of phone data than this and the questionnaire leads. */
 export const MIN_PHONE_DAYS = 3;
 
@@ -89,7 +90,7 @@ interface Candidate extends Habit {
   weight: number;
 }
 
-/** Habits found in phone data, best first, at most 3; two habits of one category are at least 2 hours apart. */
+/** Habits found in phone data, most frequent first (total minutes), at most MAX_HABITS (5); two habits of one category are at least 2 hours apart. */
 export function detectPhoneHabits(rows: ScreenTimeRow[], today: string): Habit[] {
   const candidates: Candidate[] = [];
   for (const [category, byDay] of averageGrid(rows, today)) {
@@ -128,7 +129,7 @@ export function detectPhoneHabits(rows: ScreenTimeRow[], today: string): Habit[]
 /**
  * The habits shown on the profile and used by the generator: phone habits when there are
  * at least 3 days of data, then questionnaire habits for categories the phone did not find,
- * up to 3 in all.
+ * up to MAX_HABITS (5) in all.
  */
 export function buildHabitProfile(rows: ScreenTimeRow[], questionnaire: QuestionnaireHabit[], today: string): Habit[] {
   const fromPhone = phoneDays(rows, today) >= MIN_PHONE_DAYS ? detectPhoneHabits(rows, today) : [];

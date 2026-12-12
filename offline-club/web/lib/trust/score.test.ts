@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { computeTrustScore, trustScoreBreakdown, type TrustInput } from './score';
+import {
+  computeTrustScore,
+  computeTrustScoreV2,
+  trustScoreBreakdown,
+  trustScoreBreakdownV2,
+  type TrustInput,
+} from './score';
 
 const base: TrustInput = {
   faceVerified: false,
@@ -119,5 +125,46 @@ describe('trustScoreBreakdown', () => {
     const b = trustScoreBreakdown({ ...base, confirmedReportsCount: 2 });
     expect(b.rawTotal).toBe(-50);
     expect(b.score).toBe(0);
+  });
+});
+
+describe('late withdrawals', () => {
+  it('subtracts 5 per late withdrawal, in both rule sets', () => {
+    expect(score({ verifiedActivitiesCount: 2, lateWithdrawalsCount: 1 })).toBe(5);
+    expect(computeTrustScoreV2({ verifiedActivitiesCount: 2, lateWithdrawalsCount: 3 }).score).toBe(0);
+    expect(trustScoreBreakdownV2({ lateWithdrawalsCount: 2 }).items).toEqual([
+      { key: 'lateWithdrawals', label: 'Retrageri târzii (2)', points: -10 },
+    ]);
+  });
+});
+
+describe('computeTrustScoreV2 (database rules, no face check)', () => {
+  it('ignores face verification', () => {
+    expect(computeTrustScoreV2({ faceVerified: true })).toEqual({ score: 0, level: 'new', suspended: false });
+    expect(trustScoreBreakdownV2({ faceVerified: true, positiveImpressionsCount: 1 }).items.map((i) => i.key)).toEqual([
+      'positiveImpressions',
+    ]);
+  });
+
+  it('matches private.compute_trust for a mixed profile', () => {
+    // 15 activities + 12 impressions + 10 age - 15 no-show - 5 late - 25 report = -8 -> 0
+    expect(
+      computeTrustScoreV2({
+        faceVerified: true,
+        verifiedActivitiesCount: 3,
+        positiveImpressionsCount: 4,
+        accountAgeDays: 72,
+        noShowCount: 1,
+        lateWithdrawalsCount: 1,
+        confirmedReportsCount: 1,
+      }).score,
+    ).toBe(0);
+    // 30 + 20 + 10 - 5 = 55: the maximum without a face check is 60.
+    const r = computeTrustScoreV2({ verifiedActivitiesCount: 9, positiveImpressionsCount: 9, accountAgeDays: 40, lateWithdrawalsCount: 1 });
+    expect(r).toEqual({ score: 55, level: 'verified', suspended: false });
+  });
+
+  it('still suspends at 2 confirmed reports', () => {
+    expect(computeTrustScoreV2({ confirmedReportsCount: 2 }).suspended).toBe(true);
   });
 });
