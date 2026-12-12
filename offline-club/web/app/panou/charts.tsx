@@ -23,6 +23,8 @@ export function HourBars({
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const total = hours.reduce((s, m) => s + m, 0);
+  const valueOf = (h: number) =>
+    `${formatHour(h)}–${formatHour((h + 1) % 24)} · ${currentHour !== null && h > currentHour ? "încă nu" : formatMinutes(hours[h])}`;
   return (
     <figure className="m-0">
       <div className="relative h-48 pl-8" onMouseLeave={() => setHover(null)}>
@@ -42,6 +44,7 @@ export function HourBars({
                   type="button"
                   aria-label={`${formatHour(h)}–${formatHour((h + 1) % 24)}: ${future ? "încă nu" : formatMinutes(m)}${now ? " (acum)" : ""}`}
                   onMouseEnter={() => setHover(h)}
+                  onClick={() => setHover(h)}
                   onFocus={() => setHover(h)}
                   onBlur={() => setHover(null)}
                   className="group flex h-full w-full items-end justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
@@ -57,8 +60,12 @@ export function HourBars({
                   <span className="pointer-events-none absolute -top-5 text-[10px] font-bold uppercase text-emerald-800">acum</span>
                 )}
                 {hover === h && (
-                  <span className={tipClass} style={{ left: "50%", bottom: `calc(${(m / 60) * 100}% + 8px)` }} role="tooltip">
-                    {formatHour(h)}–{formatHour((h + 1) % 24)} · {future ? "încă nu" : formatMinutes(m)}
+                  <span
+                    className={`${tipClass} max-sm:hidden`}
+                    style={{ left: "50%", bottom: `calc(${(m / 60) * 100}% + 8px)` }}
+                    role="tooltip"
+                  >
+                    {valueOf(h)}
                   </span>
                 )}
               </li>
@@ -73,6 +80,9 @@ export function HourBars({
           </span>
         ))}
       </div>
+      <p className="mt-2 min-h-5 text-sm text-stone-600 sm:hidden" aria-hidden>
+        {hover === null ? "Atinge o bară ca să vezi minutele." : valueOf(hover)}
+      </p>
       <figcaption className="sr-only">
         {dayName}: {formatMinutes(total)} în total.
       </figcaption>
@@ -109,7 +119,7 @@ export function WeekHeatmap({
   return (
     <div>
       <div className="overflow-x-auto pb-1">
-        <div className="min-w-[34rem] pt-6" onMouseLeave={() => setHover(null)}>
+        <div className="pt-6 sm:min-w-[34rem]" onMouseLeave={() => setHover(null)}>
           <div className="flex pl-16 text-[10px] text-stone-400" aria-hidden>
             {Array.from({ length: 24 }, (_, h) => (
               <span key={h} className="flex-1 text-center">
@@ -126,7 +136,7 @@ export function WeekHeatmap({
                   onClick={() => onSelect(days[d])}
                   aria-pressed={days[d] === selected}
                   aria-label={`${labels[d]}: ${formatMinutes(total)}. Arată pe ore`}
-                  className={`w-16 shrink-0 rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition ${
+                  className={`w-16 shrink-0 rounded-md px-1.5 py-3 text-left sm:py-0.5 text-xs font-medium transition ${
                     days[d] === selected ? "bg-emerald-700 text-white" : "text-stone-600 hover:bg-stone-100"
                   }`}
                 >
@@ -137,8 +147,11 @@ export function WeekHeatmap({
                     <span
                       key={h}
                       onMouseEnter={() => setHover({ d, h })}
-                      onClick={() => onSelect(days[d])}
-                      className={`oc-pop h-5 flex-1 cursor-pointer rounded-[4px] ${stepOf(m).cls} ${
+                      onClick={() => {
+                        setHover({ d, h });
+                        onSelect(days[d]);
+                      }}
+                      className={`oc-pop h-8 sm:h-5 flex-1 cursor-pointer rounded-[4px] ${stepOf(m).cls} ${
                         hover?.d === d && hover.h === h ? "ring-2 ring-stone-900" : ""
                       }`}
                       style={{ animationDelay: `${d * 40 + h * 6}ms` }}
@@ -147,7 +160,7 @@ export function WeekHeatmap({
                 </div>
                 {hover?.d === d && (
                   <span
-                    className={`${tipClass} bottom-full mb-1`}
+                    className={`${tipClass} bottom-full mb-1 max-sm:hidden`}
                     style={{ left: `calc(4rem + (100% - 4rem) * ${(hover.h + 0.5) / 24})` }}
                     role="tooltip"
                   >
@@ -159,6 +172,9 @@ export function WeekHeatmap({
           })}
         </div>
       </div>
+      <p className="mt-2 min-h-5 text-sm text-stone-600 sm:hidden" aria-hidden>
+        {hover ? `${labels[hover.d]}, ${formatHour(hover.h)} · ${formatMinutes(grid[hover.d][hover.h])}` : "Atinge un pătrat ca să vezi minutele."}
+      </p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-stone-500" aria-hidden>
         <span>min/oră:</span>
         {STEPS.map((s) => (

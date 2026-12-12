@@ -141,6 +141,19 @@ function Shop({ initialItems, initialBalance }: { initialItems: ShopItem[]; init
           </p>
         )}
 
+        <div
+          aria-hidden
+          className="sticky top-20 z-10 flex items-center gap-3 rounded-3xl border-2 border-stone-200 bg-white/95 p-2 pr-4 shadow-sm backdrop-blur lg:hidden"
+        >
+          <HamsterAvatar look={shown} size={88} />
+          <p className="min-w-0 flex-1 text-sm font-semibold leading-tight">
+            {preview && !preview.worn ? `Probezi: ${preview.name}` : "Atinge un obiect ca să-l probezi"}
+          </p>
+          <span className="flex shrink-0 items-center gap-1 font-bold tabular-nums">
+            <Coin /> {balance}
+          </span>
+        </div>
+
         {groupBySlot(items).map((group) => (
           <section key={group.slot} aria-labelledby={`slot-${group.slot}`}>
             <h2 id={`slot-${group.slot}`} className="mb-3 text-xs font-bold uppercase tracking-wider text-stone-500">
@@ -152,6 +165,7 @@ function Shop({ initialItems, initialBalance }: { initialItems: ShopItem[]; init
                   key={item.id}
                   onMouseEnter={() => setPreview(item)}
                   onMouseLeave={() => setPreview(null)}
+                  onClick={() => setPreview(item)}
                   onFocus={() => setPreview(item)}
                   onBlur={() => setPreview(null)}
                   className={`oc-lift flex h-full flex-col items-center gap-2 rounded-3xl border-2 bg-white p-3 text-center ${
