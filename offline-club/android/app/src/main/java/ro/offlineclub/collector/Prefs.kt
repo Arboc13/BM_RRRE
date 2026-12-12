@@ -2,13 +2,16 @@ package ro.offlineclub.collector
 
 import android.content.Context
 
-/** What the app remembers on the phone. Nothing here leaves the phone except the code. */
+/**
+ * What the app remembers on the phone. The device token is the only credential; it stays in
+ * app-private storage (no backup, see allowBackup=false) and the server only has its hash.
+ */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("offline_club", Context.MODE_PRIVATE)
 
-    var code: String?
-        get() = sp.getString("code", null)
-        set(value) = sp.edit().putString("code", value).apply()
+    var token: String?
+        get() = sp.getString("device_token", null)
+        set(value) = sp.edit().putString("device_token", value).apply()
 
     /** Data up to this time has been sent at least once. */
     var sentUntilMs: Long

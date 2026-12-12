@@ -1,6 +1,7 @@
 package ro.offlineclub.collector
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -22,6 +23,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
@@ -40,6 +42,7 @@ class MainActivity : Activity() {
     private lateinit var connectBox: LinearLayout
     private lateinit var connectedBox: LinearLayout
     private lateinit var codeInput: EditText
+    private lateinit var connectButton: Button
     private lateinit var connectedText: TextView
     private lateinit var statusText: TextView
     private lateinit var errorText: TextView
@@ -72,13 +75,14 @@ class MainActivity : Activity() {
             typeface = Typeface.MONOSPACE
             letterSpacing = 0.3f
         }
+        connectButton = button("Conectează") { connect() }
         connectBox = column(
-            text("Pe site, la Conectează telefonul, vezi un cod de 6 caractere.", 13f, color = muted),
+            text("Pe site, la Telefon, generezi un cod de 6 caractere. E valabil 10 minute.", 13f, color = muted),
             codeInput,
-            button("Conectează") { connect() },
+            connectButton,
         )
         connectedText = text("", 14f)
-        connectedBox = column(connectedText, secondaryButton("Deconectează") { disconnect() })
+        connectedBox = column(connectedText, secondaryButton("Deconectează") { askDisconnect() })
         root.addView(card("2. Conectează-te la contul tău", connectBox, connectedBox))
 
         // 3. Status
@@ -122,7 +126,7 @@ class MainActivity : Activity() {
             askBatteryExemption()
         }
         // Opening the app also uploads, if the last upload is older than 15 minutes.
-        if (access && prefs.code != null && System.currentTimeMillis() - prefs.lastSyncMs > 15 * 60_000L) syncNow()
+        if (access && prefs.token != null && System.currentTimeMillis() - prefs.lastSyncMs > 15 * 60_000L) syncNow()
     }
 
     private fun batteryExempt(): Boolean =
@@ -148,23 +152,77 @@ class MainActivity : Activity() {
             errorText.text = "Codul are 6 caractere, litere și cifre."
             return
         }
-        Prefs(this).code = code
-        Sync.schedule(this)
-        syncNow()
+        val api = SupabaseApi.fromBuildConfig()
+        if (!api.isConfigured) {
+            errorText.text = "Aplicația nu are adresa serverului (local.properties)."
+            return
+        }
+        connectButton.isEnabled = false
+        connectButton.text = "Se conectează…"
+        errorText.text = ""
+        val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+        worker.execute {
+            val error = try {
+                val token = api.pair(code, deviceName)
+                // Start clean: the first upload after pairing sends the whole history again.
+                Prefs(this).apply { disconnect(); this.token = token }
+                null
+            } catch (e: SupabaseApi.WrongCodeException) {
+                e.message
+            } catch (e: SupabaseApi.TooManyAttemptsException) {
+                e.message
+            } catch (e: IOException) {
+                "Fără conexiune la server: ${e.message}"
+            }
+            runOnUiThread {
+                connectButton.isEnabled = true
+                connectButton.text = "Conectează"
+                if (error != null) {
+                    errorText.text = error
+                } else {
+                    codeInput.setText("")
+                    Sync.schedule(this)
+                    syncNow()
+                }
+            }
+        }
     }
 
-    private fun disconnect() {
+    private fun askDisconnect() {
+        AlertDialog.Builder(this)
+            .setTitle("Deconectezi telefonul?")
+            .setMessage("Telefonul nu mai trimite date. Poți șterge și datele trimise până acum de pe server.")
+            .setPositiveButton("Deconectează") { _, _ -> disconnect(deleteData = false) }
+            .setNegativeButton("Deconectează și șterge datele") { _, _ -> disconnect(deleteData = true) }
+            .setNeutralButton("Anulează", null)
+            .show()
+    }
+
+    private fun disconnect(deleteData: Boolean) {
+        val token = Prefs(this).token
         Sync.cancel(this)
         Prefs(this).disconnect()
         refresh()
+        if (token == null) return
+        worker.execute {
+            val error = try {
+                SupabaseApi.fromBuildConfig().unpair(token, deleteData)
+                null
+            } catch (e: Exception) {
+                "Telefonul s-a deconectat aici, dar serverul nu a confirmat (${e.message}). Îl poți deconecta și de pe site."
+            }
+            runOnUiThread {
+                if (error != null) errorText.text = error
+                else statusText.text = if (deleteData) "Deconectat. Datele de pe server au fost șterse." else "Deconectat."
+            }
+        }
     }
 
     private fun syncNow() {
         statusText.text = "Se trimite…"
         errorText.text = ""
         worker.execute {
-            val outcome = Sync.run(this)
-            if (outcome is Sync.Outcome.Failed && outcome.message.contains("nu e valid")) Prefs(this).code = null
+            Sync.run(this)
             runOnUiThread { refresh() }
         }
     }
@@ -177,16 +235,16 @@ class MainActivity : Activity() {
         accessStatus.setTextColor(if (access) green else Color.BLACK)
         accessButton.visibility = if (access) View.GONE else View.VISIBLE
 
-        val code = prefs.code
-        connectBox.visibility = if (code == null) View.VISIBLE else View.GONE
-        connectedBox.visibility = if (code == null) View.GONE else View.VISIBLE
-        connectedText.text = "✓ Conectat cu codul $code"
+        val connected = prefs.token != null
+        connectBox.visibility = if (connected) View.GONE else View.VISIBLE
+        connectedBox.visibility = if (connected) View.VISIBLE else View.GONE
+        connectedText.text = "✓ Telefon conectat la contul tău"
         connectedText.setTextColor(green)
         errorText.text = prefs.lastError ?: ""
 
         val last = prefs.lastSyncMs
         val sent = if (last == 0L) "Încă nu s-a trimis nimic." else "Ultima trimitere: acum ${ago(last)} (${prefs.lastRows} rânduri)."
-        val lastLine = if (code == null) sent else "$sent\nSe trimite singur, o dată pe oră."
+        val lastLine = if (!connected) sent else "$sent\nSe trimite singur, o dată pe oră."
         statusText.text = lastLine
         batteryWarning.visibility = if (access && !batteryExempt()) View.VISIBLE else View.GONE
         if (access) {

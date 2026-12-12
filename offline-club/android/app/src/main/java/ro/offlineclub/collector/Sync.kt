@@ -27,7 +27,7 @@ object Sync {
 
     fun run(context: Context): Outcome {
         val prefs = Prefs(context)
-        val code = prefs.code ?: return Outcome.NotConnected
+        val token = prefs.token ?: return Outcome.NotConnected
         val reader = UsageReader(context)
         val api = SupabaseApi.fromBuildConfig()
         if (!reader.hasUsageAccess()) return fail(prefs, "Lipsește accesul la datele de utilizare.", retry = false)
@@ -39,14 +39,16 @@ object Sync {
         val from = start - Math.floorMod(start, HOUR_MS)
         return try {
             val rows = reader.hourlyRows(from, now)
-            val stored = if (rows.isEmpty()) 0 else api.submit(code, rows, reader::categoryOf)
+            val stored = if (rows.isEmpty()) 0 else api.submit(token, rows, reader::categoryOf)
             prefs.sentUntilMs = now
             prefs.lastSyncMs = now
             prefs.lastRows = stored
             prefs.lastError = null
             Outcome.Sent(stored)
-        } catch (e: SupabaseApi.InvalidCodeException) {
-            fail(prefs, e.message ?: "Cod invalid.", retry = false)
+        } catch (e: SupabaseApi.RevokedTokenException) {
+            // Disconnected from the site: forget the token so the app asks for a new code.
+            prefs.token = null
+            fail(prefs, e.message ?: "Telefonul a fost deconectat.", retry = false)
         } catch (e: IOException) {
             fail(prefs, "Fără conexiune la server: ${e.message}", retry = true)
         }
