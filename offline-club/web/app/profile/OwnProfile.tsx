@@ -51,6 +51,7 @@ import {
   useCountUp,
   usePrefersReducedMotion,
 } from "./parts";
+import { PointsCard } from "./PointsCard";
 
 interface OwnRow {
   id: string;
@@ -324,6 +325,7 @@ function OwnProfileView(props: Loaded) {
 
       <aside className="flex flex-col gap-6" aria-label="Rezumat">
         <TimeWonCard minutes={props.minutesWon} phoneReplaced={props.phoneReplaced} />
+        <PointsCard />
         <TrustCard trust={trust} />
         <Card labelledBy="badges-title">
           <CardTitle id="badges-title">Insigne</CardTitle>
