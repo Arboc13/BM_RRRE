@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { EventPhotoBackdrop } from "@/app/_ui/EventPhoto";
 import { CalendarIcon, CompassIcon, PeopleIcon, PinIcon } from "@/app/_ui/icons";
 import {
   ActivityActionError,
@@ -145,27 +146,24 @@ function Detail({
           aria-labelledby="activity-title"
           className="overflow-hidden rounded-3xl border border-white/60 bg-white/90 shadow-xl shadow-stone-900/5 backdrop-blur"
         >
-          <header
-            className={`oc-gradient relative overflow-hidden bg-gradient-to-br px-6 pb-7 pt-5 text-white sm:px-8 ${
-              card.status === "cancelled" ? "from-stone-500 via-stone-600 to-stone-700" : "from-green-600 via-emerald-600 to-teal-700"
-            }`}
-          >
-            <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-            <span aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/10" />
+          <header className="group relative flex min-h-[19rem] flex-col justify-between overflow-hidden bg-green-950 px-6 pb-8 pt-5 text-white sm:min-h-[22rem] sm:px-8">
+            <EventPhotoBackdrop card={card} muted={card.status === "cancelled"} priority />
             <div className="relative flex flex-wrap items-center gap-2 text-xs font-medium">
-              <span className="rounded-full bg-white/20 px-2.5 py-1">
+              <span className="rounded-full bg-black/35 px-2.5 py-1">
                 {card.format === "one_on_one" ? "1 la 1" : `Grup, ${card.min_participants}–${card.max_participants} oameni`}
               </span>
-              {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar pentru femei</span>}
-              {card.i_joined && <span className="rounded-full bg-white/20 px-2.5 py-1">Ești înscris</span>}
+              {card.women_only && <span className="rounded-full bg-black/35 px-2.5 py-1">Doar pentru femei</span>}
+              {card.i_joined && <span className="rounded-full bg-black/35 px-2.5 py-1">Ești înscris</span>}
               <span className="rounded-full bg-white px-2.5 py-1 text-stone-900">{STATUS_LABELS[card.status]}</span>
             </div>
-            <h1 id="activity-title" className="relative mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-              {card.title}
-            </h1>
-            <p className="relative mt-3 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium backdrop-blur-sm" aria-live="polite">
-              {phaseLine(phase, now)}
-            </p>
+            <div className="oc-fade-up relative" style={{ animationDelay: "250ms" }}>
+              <h1 id="activity-title" className="text-3xl font-bold tracking-tight drop-shadow-sm sm:text-4xl">
+                {card.title}
+              </h1>
+              <p className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-sm font-medium" aria-live="polite">
+                {phaseLine(phase, now)}
+              </p>
+            </div>
           </header>
 
           <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">

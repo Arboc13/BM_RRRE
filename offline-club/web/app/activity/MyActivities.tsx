@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatStart, loadMyActivities, missingForMinimum, type ActivityCard } from "@/lib/activities";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { EventThumb } from "../_ui/EventPhoto";
 import { Card, CardTitle } from "../_ui/ui";
 import { alertError, primaryButton } from "../_ui/styles";
 import { StatusBadge } from "./_components/StatusBadge";
@@ -97,15 +98,18 @@ function UpcomingItem({ card, now }: { card: ActivityCard; now: Date }) {
   return (
     <Link
       href={`/activity/${card.id}`}
-      className="oc-lift flex flex-col gap-3 rounded-2xl border border-stone-200/70 bg-white/90 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+      className="group oc-lift flex flex-col gap-3 rounded-2xl border border-stone-200/70 bg-white/90 p-4 transition active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-lg font-semibold">{card.title}</p>
-          <p className="text-sm text-stone-600">
-            {formatStart(card.starts_at, now)} · {formatDuration(card.duration_minutes)}
-            {card.place_name && ` · ${card.place_name}`}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <EventThumb card={card} className={`h-16 w-16 ${card.status === "cancelled" ? "grayscale" : ""}`} />
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold">{card.title}</p>
+            <p className="text-sm text-stone-600">
+              {formatStart(card.starts_at, now)} · {formatDuration(card.duration_minutes)}
+              {card.place_name && ` · ${card.place_name}`}
+            </p>
+          </div>
         </div>
         <StatusBadge status={card.status} />
       </div>
@@ -132,9 +136,10 @@ function PastItem({ card, mine, now }: { card: ActivityCard; mine: MyParticipati
   return (
     <Link
       href={`/activity/${card.id}`}
-      className="flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-green-700"
+      className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-white/80 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-green-700"
     >
-      <span className="min-w-0">
+      <EventThumb card={card} className="h-10 w-10 grayscale-[40%]" />
+      <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{card.title}</span>
         <span className="block text-sm text-stone-500">
           {formatStart(card.starts_at, now)}

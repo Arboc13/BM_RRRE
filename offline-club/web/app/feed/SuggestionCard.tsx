@@ -2,28 +2,13 @@
 
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
-import { CalendarIcon, ChatIcon, DiceIcon, FilmIcon, MusicIcon, PeopleIcon, PinIcon, TvIcon } from "@/app/_ui/icons";
+import { EventPhotoBackdrop } from "@/app/_ui/EventPhoto";
+import { CalendarIcon, PeopleIcon, PinIcon } from "@/app/_ui/icons";
 import { canJoin, formatStart, seatsLeft, type Suggestion } from "@/lib/activities";
-import { formatMinutes, type HabitCategory } from "@/lib/habits";
+import { formatMinutes } from "@/lib/habits";
 import { Confetti } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
 import { STATUS_BADGE, insteadOfText, missingText, seatsText, statusLabel, trustGroups, whyLines } from "./present";
-
-const CATEGORY_ICON: Record<HabitCategory, ReactNode> = {
-  games: <DiceIcon />,
-  social: <ChatIcon />,
-  "short-video": <FilmIcon />,
-  streaming: <TvIcon />,
-  music: <MusicIcon />,
-};
-
-const BANNERS: Record<HabitCategory, string> = {
-  games: "from-green-600 via-emerald-600 to-teal-600",
-  social: "from-emerald-600 via-green-600 to-lime-600",
-  "short-video": "from-teal-600 via-emerald-600 to-green-700",
-  streaming: "from-green-700 via-emerald-600 to-cyan-600",
-  music: "from-emerald-700 via-teal-600 to-green-600",
-};
 
 interface Props {
   suggestion: Suggestion;
@@ -41,7 +26,6 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
   const whyId = useId();
   const titleId = useId();
   const instead = insteadOfText(reason);
-  const category = card.category ?? "games";
   const left = seatsLeft(card);
   const fillPct = Math.min(100, (card.joined_count / Math.max(1, card.max_participants)) * 100);
   const minPct = Math.min(100, (card.min_participants / Math.max(1, card.max_participants)) * 100);
@@ -52,29 +36,23 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
       aria-labelledby={titleId}
       className="overflow-hidden rounded-3xl border border-white/60 bg-white/90 shadow-xl shadow-stone-900/5 backdrop-blur"
     >
-      <div className={`oc-gradient relative overflow-hidden bg-gradient-to-br ${BANNERS[category]} px-6 pb-7 pt-5 text-white sm:px-8`}>
-        <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-        <span aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/10" />
+      <div className="group relative flex min-h-[19rem] flex-col justify-between overflow-hidden bg-green-950 px-6 pb-8 pt-5 text-white sm:min-h-[22rem] sm:px-8">
+        <EventPhotoBackdrop card={card} priority />
         <div className="relative flex items-start justify-between gap-4">
           <div className="flex flex-wrap gap-2 text-xs font-medium">
-            <span className="rounded-full bg-white/20 px-2.5 py-1">
+            <span className="rounded-full bg-black/35 px-2.5 py-1">
               {card.format === "one_on_one" ? "1 la 1" : `Grup, ${card.min_participants}–${card.max_participants} oameni`}
             </span>
             <span className={`rounded-full px-2.5 py-1 font-semibold ${STATUS_BADGE[card.status]}`}>{statusLabel(card.status)}</span>
-            {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar femei</span>}
+            {card.women_only && <span className="rounded-full bg-black/35 px-2.5 py-1">Doar femei</span>}
           </div>
-          <span aria-hidden className="oc-bob relative text-5xl leading-none drop-shadow-md sm:text-7xl">
-            {CATEGORY_ICON[category]}
-          </span>
         </div>
-        <h2 id={titleId} className="relative mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
-          {card.title}
-        </h2>
-        {instead && (
-          <p className="relative mt-4 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium backdrop-blur-sm">
-            {instead}
-          </p>
-        )}
+        <div className="oc-fade-up relative" style={{ animationDelay: "250ms" }}>
+          <h2 id={titleId} className="text-2xl font-bold tracking-tight drop-shadow-sm sm:text-4xl">
+            {card.title}
+          </h2>
+          {instead && <p className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-sm font-medium">{instead}</p>}
+        </div>
       </div>
 
       <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">
