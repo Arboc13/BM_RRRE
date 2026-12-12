@@ -51,6 +51,8 @@ import {
   useCountUp,
   usePrefersReducedMotion,
 } from "./parts";
+import { PointsCard } from "./PointsCard";
+import { ProfileHamster } from "../magazin/ProfileHamster";
 
 interface OwnRow {
   id: string;
@@ -251,7 +253,7 @@ function OwnProfileView(props: Loaded) {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-6">
         <header className="flex flex-wrap items-center gap-4">
-          <Avatar id={me.id} name={me.display_name} size="xl" />
+          <ProfileHamster userId={me.id} name={me.display_name} own />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Profilul tău</p>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{me.display_name}</h1>
@@ -324,6 +326,7 @@ function OwnProfileView(props: Loaded) {
 
       <aside className="flex flex-col gap-6" aria-label="Rezumat">
         <TimeWonCard minutes={props.minutesWon} phoneReplaced={props.phoneReplaced} />
+        <PointsCard />
         <TrustCard trust={trust} />
         <Card labelledBy="badges-title">
           <CardTitle id="badges-title">Insigne</CardTitle>
