@@ -1,21 +1,75 @@
 @import "tailwindcss";
 
+/* OC39 theme "Joacă": white ground, ink text, lilac/violet as the one accent, mint, butter and coral for play. */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+  --background: #ffffff;
+  --foreground: #1c1433;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-bricolage);
   --font-mono: var(--font-geist-mono);
 }
 
-/* Light only: the /demo3 design (stone background, white cards) has no dark variant yet. */
+/* ponytail: pages hardcode green/emerald/teal/stone classes in ~300 places, so the theme remaps those palettes
+   here instead of touching every page. Upgrade path: semantic tokens (bg-accent, text-muted) page by page. */
+@theme {
+  --color-ink: #1c1433;
+  --color-lilac: #c4b5fd;
+  --color-mint: #a7f3d0;
+  --color-butter: #fde68a;
+  --color-coral: #ff7a59;
+
+  /* green, emerald and teal all become one violet accent (white text passes 4.5:1 from 600 up). */
+  --color-green-50: #f5f2ff;
+  --color-green-100: #ece6ff;
+  --color-green-200: #dcd2fe;
+  --color-green-300: #c4b5fd;
+  --color-green-400: #a48bfa;
+  --color-green-500: #8464f0;
+  --color-green-600: #6a48de;
+  --color-green-700: #5636c4;
+  --color-green-800: #44299c;
+  --color-green-900: #2f1d6e;
+  --color-green-950: #1e1248;
+  --color-emerald-50: #f5f2ff;
+  --color-emerald-100: #ece6ff;
+  --color-emerald-200: #dcd2fe;
+  --color-emerald-300: #c4b5fd;
+  --color-emerald-400: #a48bfa;
+  --color-emerald-500: #8464f0;
+  --color-emerald-600: #6a48de;
+  --color-emerald-700: #5636c4;
+  --color-emerald-800: #44299c;
+  --color-emerald-900: #2f1d6e;
+  --color-emerald-950: #1e1248;
+  --color-teal-500: #8464f0;
+  --color-teal-600: #6a48de;
+  --color-teal-700: #5636c4;
+  --color-teal-800: #44299c;
+
+  /* stone becomes a lilac-tinted neutral ending in ink. */
+  --color-stone-50: #faf9fc;
+  --color-stone-100: #f3f1f8;
+  --color-stone-200: #e7e3f0;
+  --color-stone-300: #d2cce0;
+  --color-stone-400: #9c94b0;
+  --color-stone-500: #6f6787;
+  --color-stone-600: #574f70;
+  --color-stone-700: #423a5b;
+  --color-stone-800: #2d2645;
+  --color-stone-900: #1c1433;
+  --color-stone-950: #110b22;
+}
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.03em;
 }
