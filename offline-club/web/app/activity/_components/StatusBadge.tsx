@@ -1,13 +1,11 @@
-import { STATUS_LABELS_RO, type ActivityStatus } from "@/app/api/activity/_lib/activity";
+import { STATUS_LABELS, type ActivityStatus } from "@/lib/activities";
+import { STATUS_STYLES } from "../logic";
 
-export function StatusBadge({ status }: { status: ActivityStatus }) {
-  const color =
-    status === "verified"
-      ? "bg-green-100 text-green-800"
-      : status === "accepted"
-        ? "bg-blue-100 text-blue-800"
-        : status === "cancelled"
-          ? "bg-foreground/10 text-foreground/60"
-          : "bg-amber-100 text-amber-800";
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>{STATUS_LABELS_RO[status]}</span>;
+export function StatusBadge({ status, className = "" }: { status: ActivityStatus; className?: string }) {
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[status]} ${className}`}>
+      {status === "verified" && <span aria-hidden className="mr-1">✓</span>}
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
