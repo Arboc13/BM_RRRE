@@ -1,0 +1,44 @@
+# Decizii
+
+[← Înapoi la README](../README.md)
+
+Aici trecem orice hotărâre despre proiect, cu data. Cea mai nouă sus.
+
+## Jurnal
+
+### 12 decembrie 2026
+- **Lista de funcționalități aprobată de echipă** (3 din 4), pornind de la documentul lui Darius: site-ul e produsul (layout lat, merge și pe telefon), aplicația Android doar strânge date. Fără verificare facială, fără login cu Google, fără hamster, fără pilot. Modelul vizual și formulele sunt în `/demo3` (OC31). Detalii în secțiunea respectivă din [`TASKS.md`](../../TASKS.md).
+- **Feed-ul de persoane (OC9) e înlocuit de feed-ul de activități** (OC28).
+- **Aplicația Android e doar pentru demo-ul live pe un telefon**, scrisă de la zero; aprobat de Matei.
+- **Verificarea facială a fost scoasă** din MVP, din trust score și din măsurile de siguranță.
+- **Autentificare doar cu email** (fără Google).
+- **iPhone-ul nu e în MVP:** rămânem pe Android. Importul din screenshot rămâne doar ca bonus (OC19).
+- **Publicul e din Cluj.**
+- **Intervalul de disponibilitate:** fiecare utilizator setează până la ce oră poate participa la activități; se recomandă doar activități în acel interval.
+- **Provocarea „fără telefon”:** dacă stai pe telefon după ora maximă sau nu ai nicio activitate potrivită, primești o provocare; dacă reușești, a doua zi ai 7 activități în loc de 5. În demo, simulată cu un buton.
+- **Gen:** se adaugă opțiunea „prefer să nu spun”.
+- **Stilul social** se alege din setările profilului și nu apare pe pagina cu activități.
+- **Feed:** se vede câte o activitate pe ecran, cu navigare între ele.
+- **Înscriere:** se adaugă butoanele „invită prieteni” (dacă mai sunt locuri) și „retrage-te”.
+- **Animație cu timpul câștigat** la fiecare deschidere a site-ului.
+- **Profilul de obiceiuri:** maximum 5 obiceiuri afișate; profilul se formează imediat din istoricul de 7–10 zile al telefonului; se adaugă un chestionar inițial.
+- **Trust score:** dispare punctajul pentru verificarea facială; „cont mai vechi de 30 de zile” cere și activitate în ultimele 30 de zile; se adaugă −5 pentru retragere târzie; nivelul de sus se numește „Membru activ social”; regulă nouă pentru activitățile la care vine o singură persoană.
+- **Aplicația Android:** se adaugă butonul de deconectare și notificările cu buton de pornire/oprire.
+- **Modelul de business:** comision de la local pentru fiecare vizită confirmată cu codul de 4 cifre, plus bilete la activitățile cu plată, sponsorizări și promovare plătită; gratuit pentru utilizatori.
+
+### 11 decembrie 2026
+- **Ideea aleasă: Offline Club** (propusă de Darius).
+- Stack: Next.js + Tailwind pe Vercel, Supabase, Kotlin pentru Android, un singur repo cu `web/` și `android/`.
+
+## Întrebări deschise
+
+- [ ] **Interval sau oră maximă?** Ideea vorbește de „un interval orar” în care utilizatorul poate participa, iar fluxul de „ora maximă” (20:00, 22:00 sau 24:00). Alegem una.
+- [ ] **14 zile sau 7–10 zile?** Algoritmul face media pe 14 zile, dar telefonul trimite la conectare doar 7–10 zile. Propunere: media pe datele disponibile, maximum 14 zile.
+- [ ] **Trust score-ul nu mai ajunge la 100.** Fără verificarea facială, maximul e 60 (30 + 20 + 10), deci nivelurile „De încredere” și „Membru activ social” nu se pot atinge. Trebuie recalibrate punctele sau pragurile.
+- [ ] **Numele ultimului nivel de încredere:** documentul lui Darius zice „Membru activ social”, OC6 din `TASKS.md` zice „Membru de bază”.
+- [ ] **Câte obiceiuri pe profil?** Documentul lui Darius zice maximum 5, OC23 din `TASKS.md` zice 1–3.
+- [ ] **Pitch-ul fără pilot:** fraza „X dintre voi stați pe telefon între 18:00 și 20:00” nu mai are cifră reală. O înlocuim cu un sondaj rapid în sală („ridicați mâna dacă…”) sau o scoatem.
+- [ ] **Cum dovedește cineva că a fost la locație** (pentru regula cu interdicția de 7 zile)? Geolocalizare la momentul activității?
+- [ ] **„Trimite unui prieten unde sunt”** e în măsurile de siguranță, dar nu și în lista de funcționalități. E în MVP sau doar în pitch?
+- [ ] **Cine poate intra la „activități doar pentru femei”**, dacă utilizatorul a ales „prefer să nu spun”?
+- [ ] **Cifrele din pitch** au nevoie de surse.
