@@ -11,9 +11,10 @@ function localDay(d: Date = new Date()): string {
 export async function loadSuggestions(supabase: SupabaseClient, day: string = localDay()): Promise<Suggestion[]> {
   // Cancels open activities that missed the minimum, so the feed never shows them.
   await supabase.rpc("cancel_unfilled_activities");
-  // Creates the day's suggestions for this account if it has none yet (migration 0013).
-  // Errors are ignored: without the migration the feed simply shows what exists.
-  await supabase.rpc("ensure_my_suggestions");
+  // Builds / tops up today's suggestions for this account (migrations 0013, 0023).
+  // Only "function not found" (PGRST202, migration not applied) is ignored.
+  const { error: ensureError } = await supabase.rpc("ensure_my_suggestions");
+  if (ensureError && ensureError.code !== "PGRST202") throw ensureError;
 
   const { data: rows, error } = await supabase
     .from("activity_suggestions")
