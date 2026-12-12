@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API 27+: cream navigation bar with dark icons. API 26 has no light nav icons, so values/themes.xml keeps the default dark bar. -->
+<resources>
+    <style name="Theme.OutThere" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_cream</item>
+        <item name="android:statusBarColor">@color/brand_cream</item>
+        <item name="android:navigationBarColor">@color/brand_cream</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorPrimary">@color/brand_ink</item>
+        <item name="android:colorAccent">@color/brand_ink</item>
+    </style>
+</resources>
