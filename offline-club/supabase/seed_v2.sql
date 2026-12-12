@@ -20,6 +20,10 @@
 
 begin;
 
+-- Scratch tables live in the non-exposed "private" schema and are dropped at the
+-- end (temp tables did not survive the Supabase SQL Editor).
+drop table if exists private._oc27_slots, private._oc27_habits, private._oc27_hobby_map;
+
 -- ---------------------------------------------------------------------------
 -- 1. Places. Real, well-known places in Cluj-Napoca. Coordinates are
 --    approximate (good to ~100 m). Where the street number is uncertain only
@@ -142,7 +146,7 @@ on conflict (id) do update set
 --    social style gets its format mix. Template keys not in lib/templates
 --    (ping-pong, card-game, improv, basketball, coffee-chat, jam-session) are new.
 -- ---------------------------------------------------------------------------
-create temp table _oc27_slots (
+create table private._oc27_slots (
   key          text primary key,
   title        text     not null,
   template_key text     not null,
@@ -155,9 +159,9 @@ create temp table _oc27_slots (
   start_time   time     not null,
   dows         int[]    not null,
   women_only   boolean  not null default false
-) on commit drop;
+);
 
-insert into _oc27_slots values
+insert into private._oc27_slots values
   -- key            title                                         template_key              category       format        min max dur place start    dows               women
   ('board-joben',   'Seară de board games',                       'board-games-night',      'games',       'group',       3,  6, 120,  1, '18:30', '{1,3,5}',         false),
   ('board-small',   'Board games în patru',                       'board-games-night',      'games',       'group',       3,  4, 120,  3, '19:00', '{2,4,6}',         false),
@@ -211,7 +215,7 @@ select
   pl.id,
   s.women_only,
   true
-from _oc27_slots s
+from private._oc27_slots s
 cross join lateral (
   select ((now() at time zone 'Europe/Bucharest')::date + n) as local_date
   from generate_series(0, 6) as n
@@ -308,7 +312,7 @@ $$;
 --    kept if >= 30 min/day), else from onboarding_answers. Category mapping =
 --    lib/habits/categories.ts (known-app overrides, then the Android category).
 -- ---------------------------------------------------------------------------
-create temp table _oc27_habits on commit drop as
+create table private._oc27_habits as
 with st as (
   select s.user_id, s.day, s.hour, s.minutes,
          case
@@ -369,8 +373,8 @@ union all
 select * from from_answers;
 
 -- Hobby slug (seed.sql catalog) -> activity template keys it suits (H component).
-create temp table _oc27_hobby_map (template_key text, slug text) on commit drop;
-insert into _oc27_hobby_map values
+create table private._oc27_hobby_map (template_key text, slug text);
+insert into private._oc27_hobby_map values
   ('board-games-night', 'board_games'), ('board-games-night', 'gaming'),
   ('card-game', 'board_games'), ('card-game', 'gaming'),
   ('chess-cafe', 'sah'),
@@ -419,7 +423,7 @@ begin
   loop
     v_q1 := case v_prof.social_style when 'introvert' then 3 when 'extrovert' then 1 else 2 end;
     v_q2 := 5 - v_q1;
-    v_has_habits := exists (select 1 from _oc27_habits h where h.user_id = v_prof.id);
+    v_has_habits := exists (select 1 from private._oc27_habits h where h.user_id = v_prof.id);
     select coalesce(array_agg(hb.slug), '{}') into v_hobbies
       from public.user_hobbies uh join public.hobbies hb on hb.id = uh.hobby_id
      where uh.user_id = v_prof.id;
@@ -470,7 +474,7 @@ begin
                                 when c.start_hour between h.from_hour - 1 and h.to_hour then 1
                                 else 0.5 end)
                  + 0.20 * (case when cardinality(v_hobbies) = 0 then 0.5
-                                when exists (select 1 from _oc27_hobby_map m
+                                when exists (select 1 from private._oc27_hobby_map m
                                               where m.template_key = c.template_key and m.slug = any (v_hobbies)) then 1
                                 else 0 end)
                  + 0.15 * (case when c.km is null then 0.5 else greatest(0, 1 - c.km / 5) end)::numeric
@@ -486,7 +490,7 @@ begin
                  + (((hashtext(v_prof.id::text || c.id::text)::bigint % 100) + 100) % 100) / 10000.0
                ))::numeric as score
           from cand c
-          left join _oc27_habits h on h.user_id = v_prof.id and h.category = c.category
+          left join private._oc27_habits h on h.user_id = v_prof.id and h.category = c.category
          where c.joined < c.max_participants or c.is_mine
       ),
       ranked as (
@@ -553,5 +557,7 @@ begin
   end loop;
 end
 $$;
+
+drop table if exists private._oc27_slots, private._oc27_habits, private._oc27_hobby_map;
 
 commit;
