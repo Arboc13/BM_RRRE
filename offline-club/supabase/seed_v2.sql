@@ -27,6 +27,29 @@ begin
 drop table if exists private._oc27_slots, private._oc27_habits, private._oc27_hobby_map;
 
 -- ---------------------------------------------------------------------------
+-- 0. Hobby catalog (same as seed.sql), so onboarding works without the old seed.
+-- ---------------------------------------------------------------------------
+insert into public.hobbies (slug, name_ro) values
+  ('alergare',      'alergare'),
+  ('sah',           'șah'),
+  ('fotografie',    'fotografie'),
+  ('gaming',        'gaming'),
+  ('board_games',   'jocuri de societate'),
+  ('citit',         'citit'),
+  ('gatit',         'gătit'),
+  ('drumetii',      'drumeții'),
+  ('muzica',        'muzică'),
+  ('desen',         'desen'),
+  ('handmade',      'handmade'),
+  ('film',          'film'),
+  ('limbi_straine', 'limbi străine'),
+  ('fitness',       'fitness'),
+  ('dans',          'dans'),
+  ('ciclism',       'ciclism'),
+  ('yoga',          'yoga')
+on conflict (slug) do update set name_ro = excluded.name_ro;
+
+-- ---------------------------------------------------------------------------
 -- 1. Places. Real, well-known places in Cluj-Napoca. Coordinates are
 --    approximate (good to ~100 m). Where the street number is uncertain only
 --    the neighborhood is given. is_partner is DEMO data: no real agreement.
