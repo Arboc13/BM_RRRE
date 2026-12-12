@@ -28,6 +28,8 @@ import { activityPhase, canExchangeCodes, formatDuration, mapsUrl, phaseLine } f
 import { useNow } from "../useNow";
 import { CodeExchange } from "./CodeExchange";
 import { SafetyBox } from "./SafetyBox";
+import { InviteFriends } from "./InviteFriends";
+import { canInviteTo } from "../social";
 
 interface Loaded {
   card: ActivityCard | null;
@@ -262,6 +264,7 @@ function Detail({
               </section>
             )
           )}
+          {data.userId && canInviteTo(card, now) && <InviteFriends card={card} userId={data.userId} />}
           <SafetyBox card={card} now={now} maps={maps} />
         </aside>
       </div>
@@ -332,6 +335,11 @@ function Flow({
           <p className="text-sm text-stone-600">
             Tu nu ai confirmat încă cu un cod. Dacă ai fost acolo, introdu codul cuiva cât timp fereastra e deschisă.
           </p>
+        )}
+        {card.i_joined && (
+          <Link href={`/impressions/${card.id}`} className={`${primaryButton} mt-2 w-auto self-start`}>
+            Lasă impresii și adaugă prieteni
+          </Link>
         )}
       </div>
     );

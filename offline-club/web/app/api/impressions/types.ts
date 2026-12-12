@@ -7,9 +7,3 @@ export interface ImpressionSummary {
   impressionsCount: number;
   tagCounts: Partial<Record<ImpressionTagKey, number>>;
 }
-
-export interface ImpressionCreated {
-  id: string;
-  tags: ImpressionTagKey[];
-  trustUpdated: boolean;
-}

@@ -1,15 +1,19 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { RequireAuth } from "@/lib/auth/RequireAuth";
+import { PageShell } from "../../_ui/PageShell";
 import { ImpressionsClient } from "./ImpressionsClient";
 
+export const metadata: Metadata = { title: "Impresii · Offline Club" };
+
+// Cache Components: the client view reads useParams, so it renders inside <Suspense>.
 export default function ImpressionsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
-      <Suspense fallback={<p className="p-6 text-center text-sm text-foreground/60">Se încarcă…</p>}>
-        <RequireAuth>
-          <ImpressionsClient />
-        </RequireAuth>
+    <PageShell active="/activity" wide={false}>
+      <Suspense
+        fallback={<div className="h-96 animate-pulse rounded-3xl bg-white/60 motion-reduce:animate-none" aria-busy="true" aria-label="Se încarcă" />}
+      >
+        <ImpressionsClient />
       </Suspense>
-    </main>
+    </PageShell>
   );
 }
