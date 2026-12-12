@@ -38,4 +38,23 @@ describe('demo feed', () => {
     expect(sharedHabit(ANA, bogdan)).toBe('Și el stă pe TikTok seara, 22–00');
     expect(sharedHabit(ANA, { ...bogdan, shareHabits: false })).toBeNull();
   });
+
+  it('handles a usage row shorter than 24 hours', () => {
+    const bogdan = PEOPLE.find((p) => p.id === 'bogdan')!;
+    const usage = Object.fromEntries(Object.entries(bogdan.usage!).map(([app, row]) => [app, row.slice(0, 23)]));
+    expect(sharedHabit(ANA, { ...bogdan, usage })).toBe('Și el stă pe TikTok seara, 22–00');
+  });
+
+  const explored = (style: 'introvert' | 'middle' | 'extrovert', seed: number) =>
+    buildDemoFeed(style, seed).cards.filter((c) => c.exploration).map((c) => c.id).sort();
+
+  it('flags exploration only for picks from the exploration share of the list selection used', () => {
+    // Introverts only see the 3 quiet groups, and all 3 are shown: none of them is exploration.
+    expect(explored('introvert', 1)).toEqual(['maria']);
+    expect(explored('introvert', 7)).toEqual(['andreea']);
+    expect(explored('middle', 1)).toEqual(['g-board', 'maria']);
+    expect(explored('extrovert', 1)).toEqual(['elena', 'g-cafea-sah']);
+    expect(explored('extrovert', 7)).toEqual(['g-cafea-sah', 'ioana']);
+  });
 });
+

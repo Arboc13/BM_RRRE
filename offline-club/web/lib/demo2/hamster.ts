@@ -102,5 +102,5 @@ export function lookFor(id: string): Partial<Record<Slot, string>> {
   const furs = Object.keys(FUR_COLORS);
   const extras: [Slot, string][] = [['hat', 'hat-beanie'], ['eyes', 'eyes-round'], ['neck', 'neck-scarf'], ['ears', 'ears-headphones'], ['hat', 'hat-flowers'], ['neck', 'neck-bow']];
   const [slot, item] = extras[h % extras.length];
-  return { fur: furs[(h >> 3) % furs.length], [slot]: item };
+  return { fur: furs[(h >>> 3) % furs.length], [slot]: item };
 }

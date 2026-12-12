@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITIES, ANA_V2 } from './data';
+import { ACTIVITIES, ALL_PEOPLE, ANA_V2 } from './data';
 import { buildActivityFeed, interestScore, sizeFit } from './feed';
-import { START_WALLET, award, buy, canBuy, itemById, toggleEquip } from './hamster';
+import { FUR_COLORS, START_WALLET, award, buy, canBuy, itemById, lookFor, toggleEquip } from './hamster';
 
 describe('activity feed', () => {
   it('shows up to 10 activities, sorted by score, deterministic per seed', () => {
@@ -69,3 +69,15 @@ describe('hamster wallet', () => {
     expect(toggleEquip(START_WALLET, itemById('fur-golden')!).equipped.fur).toBe('fur-golden');
   });
 });
+
+describe('lookFor', () => {
+  it('gives every demo person a defined fur', () => {
+    const ids = [...ALL_PEOPLE.map((p) => p.id), 'ana', 'x', 'zzzzzzzzzzzz', 'a-very-long-user-id-1234567890'];
+    for (const id of ids) {
+      const fur = lookFor(id).fur;
+      expect(fur, id).toBeDefined();
+      expect(FUR_COLORS).toHaveProperty(fur!);
+    }
+  });
+});
+
