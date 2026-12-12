@@ -109,6 +109,33 @@
   .oc-lift:hover { transform: none; }
 }
 
+/* OC47: background photos and scroll motion, in the spirit of landhorizon.eu and mobi. Scroll-linked parts only run where
+   the browser supports scroll timelines; elsewhere the page is simply static. */
+@keyframes oc-settle {
+  from { transform: scale(1.08); }
+  to { transform: scale(1); }
+}
+/* Only a start: the end is the element's own value, so hover lifts still work after the reveal. */
+@keyframes oc-reveal {
+  from { opacity: 0; transform: translateY(24px); }
+}
+@keyframes oc-parallax {
+  from { transform: scale(1.12) translateY(0); }
+  to { transform: scale(1.12) translateY(9%); }
+}
+.oc-settle { animation: oc-settle 1.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.oc-parallax { transform: scale(1.12); }
+
+@supports (animation-timeline: scroll()) {
+  .oc-parallax { animation: oc-parallax linear both; animation-timeline: scroll(root); animation-range: 0 100vh; }
+  /* Cards rise in as they enter the screen (unless they already have their own entrance). */
+  .oc-reveal:not(.oc-fade-up, .oc-pop) { animation: oc-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-settle, .oc-parallax, .oc-reveal:not(.oc-fade-up, .oc-pop) { animation: none !important; }
+}
+
 /* OC39: no blurred blobs and no glossy shine. */
 .oc-blob { display: none; }
 .oc-shine::after { display: none; }

@@ -1,7 +1,8 @@
 import { DiceIcon, GamepadIcon, PeopleIcon, PhoneIcon } from "@/app/_ui/icons";
 import "./_ui/motion.css";
 import { HomeActions, HomeTopLink } from "./_ui/HomeActions";
-import { Backdrop, Card, Logo } from "./_ui/ui";
+import { PHOTOS, PhotoBackdrop } from "./_ui/Photo";
+import { Card, Logo } from "./_ui/ui";
 
 /** Illustrative week: minutes on games per hour, 14:00-22:00 (not real data). */
 const SAMPLE_HOURS = [
@@ -37,43 +38,44 @@ const STEPS = [
 export default function Home() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-stone-50 text-stone-900">
-      <Backdrop />
-      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6">
-        <Logo />
-        <HomeTopLink />
+      <header className="absolute inset-x-0 top-0 z-10 text-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6">
+          <Logo />
+          <HomeTopLink />
+        </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl px-4 pb-16 sm:px-6">
-        <section className="grid items-center gap-12 py-10 lg:grid-cols-[1.1fr_1fr] lg:py-16">
-          <div className="oc-fade-up">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-800 shadow-sm backdrop-blur">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden /> Digital wellbeing · Cluj
-            </p>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
-              Rețeaua socială care vrea{" "}
-              <span className="oc-gradient bg-gradient-to-r from-green-600 via-emerald-500 to-teal-600 bg-clip-text text-transparent">
-                s-o închizi.
-              </span>
-            </h1>
-            <p className="mt-5 max-w-xl text-lg text-stone-600">
-              Nu-ți luăm ce-ți place, îl mutăm în lumea reală. Dacă te joci pe telefon între 18 și 20, îți propunem o seară
-              de board games la 18:30, cu oameni care fac la fel.
-            </p>
-            <div className="mt-8">
-              <HomeActions />
+      <main>
+        <section className="relative flex min-h-[44rem] items-center text-white lg:min-h-screen">
+          <PhotoBackdrop photo={PHOTOS.hero} priority />
+          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pb-16 pt-32 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pt-28">
+            <div className="oc-fade-up">
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+                <span className="h-2 w-2 rounded-full bg-fur" aria-hidden /> Digital wellbeing · Cluj
+              </p>
+              <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+                Rețeaua socială care vrea <span className="text-fur">s-o închizi.</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-lg text-white/85">
+                Nu-ți luăm ce-ți place, îl mutăm în lumea reală. Dacă te joci pe telefon între 18 și 20, îți propunem o seară
+                de board games la 18:30, cu oameni care fac la fel.
+              </p>
+              <div className="mt-8">
+                <HomeActions />
+              </div>
             </div>
-          </div>
 
-          <HabitToActivity />
+            <HabitToActivity />
+          </div>
         </section>
 
-        <section aria-labelledby="cum-titlu" className="py-6">
+        <section aria-labelledby="cum-titlu" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <h2 id="cum-titlu" className="text-sm font-semibold uppercase tracking-wide text-stone-500">
             Cum funcționează
           </h2>
           <div className="mt-4 grid gap-4 md:grid-cols-3">
             {STEPS.map((s, i) => (
-              <Card key={s.title} lift className="oc-fade-up" style={{ animationDelay: `${200 + i * 100}ms` }}>
+              <Card key={s.title} lift>
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-100 text-2xl" aria-hidden>
                     {s.icon}
@@ -126,7 +128,7 @@ function HabitToActivity() {
         </p>
       </Card>
 
-      <div className="flex justify-center py-2 text-2xl text-emerald-600" aria-hidden>
+      <div className="flex justify-center py-2 text-2xl text-white" aria-hidden>
         <span className="oc-bob inline-block">↓</span>
       </div>
 

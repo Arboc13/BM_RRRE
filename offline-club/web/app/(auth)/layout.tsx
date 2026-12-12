@@ -1,6 +1,7 @@
 import { ClockIcon, DiceIcon, PhoneIcon } from "@/app/_ui/icons";
 import type { ReactNode } from "react";
 import "../_ui/motion.css";
+import { PHOTOS, PhotoBackdrop } from "../_ui/Photo";
 import { Backdrop, Logo } from "../_ui/ui";
 
 const PROMISES = [
@@ -9,18 +10,16 @@ const PROMISES = [
   { icon: <ClockIcon />, text: "Vezi cât timp ai câștigat cu oameni reali." },
 ];
 
-/** Login and sign-up: green story panel on the left (desktop), the form on a card on the right. */
+/** Login and sign-up: photo story panel on the left (desktop), the form on a card on the right. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid min-h-screen bg-stone-50 text-stone-900 lg:grid-cols-[1fr_1.1fr]">
-      <aside className="oc-gradient relative hidden overflow-hidden bg-gradient-to-br from-green-700 via-emerald-600 to-teal-700 p-10 text-white lg:flex lg:flex-col">
-        <span aria-hidden className="oc-bob absolute -bottom-6 -right-6 text-[12rem] leading-none opacity-15">
-          <DiceIcon />
-        </span>
-        <div className="[&_span]:text-white">
+      <aside className="sticky top-0 hidden h-screen overflow-hidden bg-ink p-10 text-white lg:flex lg:flex-col">
+        <PhotoBackdrop photo={PHOTOS.auth} priority />
+        <div className="relative">
           <Logo size="lg" />
         </div>
-        <div className="my-auto max-w-md">
+        <div className="relative my-auto max-w-md">
           <h2 className="text-4xl font-bold leading-tight tracking-tight">
             Rețeaua socială care vrea s-o închizi.
           </h2>
@@ -39,7 +38,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/60">Nu-ți luăm ce-ți place, îl mutăm în lumea reală.</p>
+        <p className="relative text-sm text-white/70">Nu-ți luăm ce-ți place, îl mutăm în lumea reală.</p>
       </aside>
 
       <main className="relative flex flex-col items-center justify-center px-6 py-10">

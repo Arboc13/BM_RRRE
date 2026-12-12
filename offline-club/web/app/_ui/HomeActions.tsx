@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useSession } from "@/lib/auth/useSession";
 
+/* Light on dark: these sit on the landing page's photo hero (OC47). */
 const primary =
-  "inline-flex items-center justify-center rounded-full bg-ink px-7 py-3.5 text-base font-bold text-white transition hover:bg-stone-800 active:scale-[0.98]";
+  "inline-flex items-center justify-center rounded-full bg-fur px-7 py-3.5 text-base font-bold text-ink transition hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.98]";
 const secondary =
-  "inline-flex items-center justify-center rounded-full border-2 border-ink bg-white px-7 py-3.5 text-base font-bold text-ink transition hover:bg-stone-100 active:scale-[0.98]";
+  "inline-flex items-center justify-center rounded-full border-2 border-white/70 px-7 py-3.5 text-base font-bold text-white transition hover:-translate-y-0.5 hover:bg-white/10 active:scale-[0.98]";
 
 /** Call to action that knows whether you are signed in. */
 export function HomeActions() {
@@ -41,7 +42,7 @@ export function HomeTopLink() {
   const { user, loading } = useSession();
   if (loading || user) return null;
   return (
-    <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-stone-700 transition hover:bg-stone-100">
+    <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10">
       Intră în cont
     </Link>
   );

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { CloseIcon } from "@/app/_ui/icons";
 import "../_ui/motion.css";
 import { HamsterNote } from "../_ui/HamsterNote";
+import { PAGE_PHOTOS, PhotoBackdrop } from "../_ui/Photo";
 import { SiteHeader } from "../_ui/SiteHeader";
 import { Card, CardTitle, PageTitle } from "../_ui/ui";
 import { primaryButton } from "../_ui/styles";
@@ -71,8 +72,9 @@ function FeedCard() {
 export default function ThemePage() {
   return (
     <div className="relative min-h-screen bg-stone-50 text-stone-900">
+      <PhotoBackdrop photo={PAGE_PHOTOS["/feed"]} tint="cream" className="inset-x-0 top-0 h-[34rem]" />
       <SiteHeader active="/feed" />
-      <main className="oc-fade-up mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6">
+      <main className="oc-fade-up relative mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <PageTitle eyebrow="Joi, 10 decembrie" title="Salut, Ana. Azi ai 5 ieșiri.">
             Fiecare e la ora la care stai de obicei pe telefon.
