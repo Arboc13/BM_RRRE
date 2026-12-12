@@ -45,9 +45,10 @@ describe("insteadOfText", () => {
     expect(insteadOfText({ habit: "games", habit_minutes: 80 })).toBe("În loc de 1 h 20 min de jocuri pe telefon");
     expect(insteadOfText({ habit: "short-video", habit_minutes: 45 })).toBe("În loc de 45 min de video scurt pe telefon");
   });
-  it("works without minutes and is null without a habit", () => {
+  it("works without minutes and is null without or with an unknown habit", () => {
     expect(insteadOfText({ habit: "social" })).toBe("În loc de social media pe telefon");
     expect(insteadOfText({})).toBeNull();
+    expect(insteadOfText({ habit: "unknown" as never })).toBeNull();
   });
 });
 
@@ -87,13 +88,14 @@ describe("whyLines", () => {
     expect(lines).toEqual([
       "De obicei stai pe jocuri între 18:00 și 20:00, în medie 1 h 30 min pe zi. Activitatea e exact atunci.",
       "E la 1,2 km de tine.",
-      "Locul e partener Offline Club.",
+      "Locul e partener OutThere.",
       "Mai lipsește un singur om ca să se confirme.",
       "Ai bifat jocurile de societate.",
     ]);
   });
-  it("has a fallback line", () => {
+  it("has a fallback line and ignores an unknown habit", () => {
     expect(whyLines({}, card())).toEqual(["Se potrivește cu programul și interesele tale."]);
+    expect(whyLines({ habit: "unknown" as never }, card())).toEqual(["Se potrivește cu programul și interesele tale."]);
   });
 });
 

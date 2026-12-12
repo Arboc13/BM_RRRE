@@ -172,5 +172,5 @@ export function formatDuration(minutes: number): string {
 export function shareMessage(card: Pick<ActivityCard, "title" | "place_name" | "place_address">, when: string, maps: string | null): string {
   const where = card.place_name ? ` la ${card.place_name}${card.place_address ? ` (${card.place_address})` : ""}` : "";
   const link = maps ? ` ${maps}` : "";
-  return `Sunt la „${card.title}”${where}, ${when}. Îți trimit ca să știi unde sunt. (Offline Club)${link}`;
+  return `Sunt la „${card.title}”${where}, ${when}. Îți trimit ca să știi unde sunt. (OutThere)${link}`;
 }
