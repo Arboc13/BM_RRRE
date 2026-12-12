@@ -7,6 +7,9 @@ Aici trecem orice hotărâre despre proiect, cu data. Cea mai nouă sus.
 ## Jurnal
 
 ### 12 decembrie 2026
+- **Legarea telefonului după documentul lui Mihael ([autentificare](autentificare-offline-club.md)), dar fără Edge Functions:** codul de pe site e valabil 10 minute și merge o singură dată; telefonul primește un token de dispozitiv (pe server doar hash-ul); upload-ul orar folosește tokenul; maximum 5 coduri greșite pe IP la 15 minute. Totul în funcții Postgres (`pair_device`, `ingest_usage`, `unpair_device`), fără server separat și fără pachete noi. Tokenul stă în spațiul privat al aplicației, nu în EncryptedSharedPreferences (ar fi fost o dependență nouă).
+- **Datele de pe telefon:** primele 10 aplicații din fiecare trimitere se păstrează cu nume, restul se adună pe categorii fără nume. Totalul pe zi de pe site e egal cu cel de pe telefon (verificat: 1 h 3 min pe ambele).
+- **Sesiunea pe site** rămâne în browser (`supabase-js`); `@supabase/ssr` nu e necesar acum.
 - **Lista de funcționalități aprobată de echipă** (3 din 4), pornind de la documentul lui Darius: site-ul e produsul (layout lat, merge și pe telefon), aplicația Android doar strânge date. Fără verificare facială, fără login cu Google, fără hamster, fără pilot. Modelul vizual și formulele sunt în `/demo3` (OC31). Detalii în secțiunea respectivă din [`TASKS.md`](../../TASKS.md).
 - **Feed-ul de persoane (OC9) e înlocuit de feed-ul de activități** (OC28).
 - **Aplicația Android e doar pentru demo-ul live pe un telefon**, scrisă de la zero; aprobat de Matei.
