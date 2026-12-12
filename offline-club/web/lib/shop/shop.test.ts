@@ -99,6 +99,7 @@ describe("art", () => {
       "back-hero-cape.webp",
       "fur-panda.webp",
       "body-hoodie.webp",
+      "back-hero-cape-clasp.webp",
       "fur-panda-paw.webp",
       "feet-bunny-left.webp",
       "feet-bunny-right.webp",
@@ -112,6 +113,25 @@ describe("art", () => {
   it("uses the golden fur when none is worn, and adds the paw only over clothes", () => {
     expect(layersFor({}).map((l) => file(l.src))).toEqual(["fur-golden.webp"]);
     expect(layersFor({ body: "body-jersey" }).map((l) => file(l.src))).toEqual(["fur-golden.webp", "body-jersey.webp", "fur-golden-paw.webp"]);
+  });
+
+  it("draws the bee's wings behind the hamster and the wizard robe over the clothes", () => {
+    expect(layersFor({ back: "back-purple-cape", body: "body-bee" }).map((l) => file(l.src))).toEqual([
+      "back-purple-cape.webp",
+      "body-bee-wings.webp",
+      "fur-golden.webp",
+      "body-bee.webp",
+      "body-bee-antennae.webp",
+      "back-purple-cape-clasp.webp",
+      "fur-golden-paw.webp",
+    ]);
+    expect(layersFor({ back: "back-wizard", body: "body-shirt" }).map((l) => file(l.src))).toEqual([
+      "fur-golden.webp",
+      "body-shirt.webp",
+      "back-wizard.webp",
+      "fur-golden-paw.webp",
+    ]);
+    expect(layersFor({ back: "back-wizard" }).map((l) => file(l.src))).toEqual(["fur-golden.webp", "back-wizard.webp", "fur-golden-paw.webp"]);
   });
 
   it("keeps clothes, hats and the rest inside the avatar box", () => {

@@ -21,6 +21,10 @@ export interface Sprite {
   r: number;
   /** Cut to the fur's silhouette (clothes). */
   clip?: boolean;
+  /** Drawn behind the hamster (the bee's wings), whatever the item's slot. */
+  behind?: boolean;
+  /** Drawn over the clothes (a robe, a cape's clasp), whatever the item's slot. */
+  front?: boolean;
 }
 
 const src = (file: string) => `/brand/hamster/${file}.webp`;
@@ -60,69 +64,84 @@ const HEAD_TILT = -10;
 
 /** Worn on the body under the head, like clothes (cut to the fur's silhouette). */
 const tucked = (s: Sprite): Sprite => ({ ...s, clip: true });
+/** Seen behind the hamster. */
+const behind = (s: Sprite): Sprite => ({ ...s, behind: true });
+/** Seen over the clothes. */
+const over = (s: Sprite): Sprite => ({ ...s, front: true });
 
 export const ART: Record<ItemId, Sprite[]> = {
-  "fur-golden": [fur("fur-golden", 1.155)],
-  "fur-chocolate": [fur("fur-chocolate", 1.197)],
-  "fur-snow": [fur("fur-snow", 1.178)],
+  "fur-golden": [fur("fur-golden", 1.161)],
+  "fur-chocolate": [fur("fur-chocolate", 1.198)],
+  "fur-snow": [fur("fur-snow", 1.176)],
   "fur-grey": [fur("fur-grey", 1.19)],
-  "fur-honey": [fur("fur-honey", 1.184)],
-  "fur-lilac": [fur("fur-lilac", 1.203)],
-  "fur-panda": [fur("fur-panda", 1.191)],
+  "fur-honey": [fur("fur-honey", 1.183)],
+  "fur-lilac": [fur("fur-lilac", 1.206)],
+  "fur-panda": [fur("fur-panda", 1.187)],
 
-  "body-hoodie": [body("body-hoodie", 0.861, 56)],
-  "body-paw-tee": [body("body-paw-tee", 0.806)],
-  "body-raincoat": [body("body-raincoat", 0.899, 56)],
-  "body-snow-sweater": [body("body-snow-sweater", 0.745, 60)],
-  "body-jersey": [body("body-jersey", 0.797)],
-  "body-overalls": [body("body-overalls", 1.193, 38, 52, 91)],
-  "body-hawaii": [body("body-hawaii", 0.892, 56)],
-  "body-bathrobe": [body("body-bathrobe", 0.958, 54, 49, 89)],
-  "body-nordic": [body("body-nordic", 0.745, 60)],
-  "body-shirt": [body("body-shirt", 0.787)],
-  "body-sailor": [body("body-sailor", 0.807)],
-  "body-dress": [body("body-dress", 0.887, 56, 49, 90)],
-  "body-tuxedo": [body("body-tuxedo", 0.817)],
-  "body-elf": [body("body-elf", 0.818)],
-  "body-chef": [body("body-chef", 0.841, 56)],
-  "body-bee": [body("body-bee", 0.64, 58, 51, 86), sprite("body-bee-antennae", 0.564, 47, 21, 46, HEAD_TILT)],
+  "body-hoodie": [body("body-hoodie", 0.818, 56)],
+  "body-paw-tee": [body("body-paw-tee", 0.836)],
+  "body-raincoat": [body("body-raincoat", 0.825, 56)],
+  "body-snow-sweater": [body("body-snow-sweater", 0.751, 60)],
+  "body-jersey": [body("body-jersey", 0.803)],
+  "body-overalls": [body("body-overalls", 1.189, 38, 52, 91)],
+  "body-hawaii": [body("body-hawaii", 0.893, 56)],
+  "body-bathrobe": [body("body-bathrobe", 0.882, 54, 49, 89)],
+  "body-nordic": [body("body-nordic", 0.751, 60)],
+  "body-shirt": [body("body-shirt", 0.78)],
+  "body-sailor": [body("body-sailor", 0.792)],
+  "body-dress": [body("body-dress", 0.909, 56, 49, 90)],
+  "body-tuxedo": [body("body-tuxedo", 0.779)],
+  "body-elf": [body("body-elf", 0.822)],
+  "body-chef": [body("body-chef", 0.853, 56)],
+  "body-bee": [
+    body("body-bee", 0.944, 50, 51, 87),
+    sprite("body-bee-antennae", 0.481, 47, 21, 46, HEAD_TILT),
+    behind(sprite("body-bee-wings", 0.438, 48.5, 60, 72)),
+  ],
 
-  "hat-beanie": [sprite("hat-beanie", 0.836, 47, 20.2, 40, HEAD_TILT)],
-  "hat-party": [sprite("hat-party", 1.25, 49, 17, 18, HEAD_TILT)],
+  "hat-beanie": [sprite("hat-beanie", 0.831, 47, 20.2, 40, HEAD_TILT)],
+  "hat-party": [sprite("hat-party", 1.252, 49, 17, 18, HEAD_TILT)],
   "hat-flowers": [sprite("hat-flowers", 0.573, 47, 27, 44, HEAD_TILT)],
-  "hat-helmet": [sprite("hat-helmet", 0.701, 47, 26, 44, HEAD_TILT)],
-  "hat-chef": [sprite("hat-chef", 0.938, 47, 21.3, 29, -8)],
-  "hat-crown": [sprite("hat-crown", 0.871, 48, 19.5, 24, HEAD_TILT)],
-  "hat-top": [sprite("hat-top", 0.745, 48, 22.5, 36, HEAD_TILT)],
-  "hat-witch": [sprite("hat-witch", 0.762, 47, 20, 44, -8)],
-  "hat-halo": [sprite("hat-halo", 0.541, 48, 14, 30, HEAD_TILT)],
-  "hat-horns": [sprite("hat-horns", 0.649, 47, 24, 44, HEAD_TILT)],
-  "hat-antlers": [sprite("hat-antlers", 0.592, 47, 21, 50, HEAD_TILT)],
+  "hat-helmet": [sprite("hat-helmet", 0.636, 47, 26, 44, HEAD_TILT)],
+  "hat-chef": [sprite("hat-chef", 0.943, 47, 21.3, 29, -8)],
+  "hat-crown": [sprite("hat-crown", 0.861, 48, 19.5, 24, HEAD_TILT)],
+  "hat-top": [sprite("hat-top", 0.742, 48, 22.5, 36, HEAD_TILT)],
+  "hat-witch": [sprite("hat-witch", 0.757, 47, 20, 44, -8)],
+  "hat-halo": [sprite("hat-halo", 0.544, 48, 14, 30, HEAD_TILT)],
+  "hat-horns": [sprite("hat-horns", 0.635, 47, 24, 44, HEAD_TILT)],
+  "hat-antlers": [sprite("hat-antlers", 0.588, 47, 21, 50, HEAD_TILT)],
 
   "eyes-sun": [sprite("eyes-sun", 0.429, 51.6, 40.5, 30, HEAD_TILT)],
-  "eyes-stars": [sprite("eyes-stars", 0.513, 51.6, 40.5, 32, HEAD_TILT)],
-  "eyes-hearts": [sprite("eyes-hearts", 0.43, 51.6, 40.5, 32, HEAD_TILT)],
-  "eyes-monocle": [sprite("eyes-monocle", 1.436, 59.6, 42.5, 11)],
+  "eyes-stars": [sprite("eyes-stars", 0.503, 51.6, 40.2, 30, HEAD_TILT)],
+  "eyes-hearts": [sprite("eyes-hearts", 0.431, 51.6, 40.5, 32, HEAD_TILT)],
+  "eyes-monocle": [sprite("eyes-monocle", 1.4, 59.6, 42.5, 11)],
 
-  "ears-headphones": [sprite("ears-headphones", 0.849, 45, 20, 42, HEAD_TILT)],
+  "ears-headphones": [sprite("ears-headphones", 0.85, 45, 20, 42, HEAD_TILT)],
 
-  "neck-scarf": [tucked(sprite("neck-scarf", 1.111, 49, 70, 32))],
-  "neck-bandana": [tucked(sprite("neck-bandana", 0.716, 51, 65, 32, -5))],
-  "neck-bow": [sprite("neck-bow", 0.536, 52, 61.8, 17, -5)],
-  "neck-tie": [sprite("neck-tie", 1.822, 52, 66.5, 10, -3)],
+  "neck-scarf": [tucked(sprite("neck-scarf", 1.103, 49, 70, 32))],
+  "neck-bandana": [tucked(sprite("neck-bandana", 0.7, 51, 65, 32, -5))],
+  "neck-bow": [sprite("neck-bow", 0.541, 52, 61.8, 17, -5)],
+  "neck-tie": [sprite("neck-tie", 1.811, 52, 66.5, 10, -3)],
 
-  "back-hero-cape": [sprite("back-hero-cape", 0.783, 48, 68, 86)],
-  "back-purple-cape": [sprite("back-purple-cape", 1.102, 48, 56, 82)],
-  "back-wizard": [sprite("back-wizard", 1.258, 48, 56, 72)],
-  "back-explorer": [sprite("back-explorer", 1.077, 20, 60, 32, -12)],
-  "back-hiking": [sprite("back-hiking", 1.042, 20, 60, 32, -12)],
+  "back-hero-cape": [
+    sprite("back-hero-cape", 0.778, 49, 66, 76),
+    over(sprite("back-hero-cape-clasp", 0.983, 52, 61, 9, -5)),
+  ],
+  "back-purple-cape": [
+    sprite("back-purple-cape", 1.091, 49, 56, 76),
+    over(sprite("back-purple-cape-clasp", 0.774, 52, 61.5, 14, -5)),
+  ],
+  // A robe worn over the clothes, its sleeve up the waving arm.
+  "back-wizard": [over(tucked(sprite("back-wizard", 0.917, 50, 60.5, 71)))],
+  "back-explorer": [sprite("back-explorer", 1.088, 20, 60, 32, -12)],
+  "back-hiking": [sprite("back-hiking", 1.034, 20, 60, 32, -12)],
 
-  "hand-candy-cane": [sprite("hand-candy-cane", 1.857, 80, 41, 10, 15)],
-  "hand-lollipop": [sprite("hand-lollipop", 1.393, 80, 39.5, 13)],
-  "hand-snow-globe": [sprite("hand-snow-globe", 1.242, 80, 33, 18)],
-  "hand-pumpkin": [sprite("hand-pumpkin", 1.022, 80, 35, 20)],
+  "hand-candy-cane": [sprite("hand-candy-cane", 1.786, 80, 41, 10, 15)],
+  "hand-lollipop": [sprite("hand-lollipop", 1.385, 80, 39.5, 13)],
+  "hand-snow-globe": [sprite("hand-snow-globe", 1.255, 80, 33, 18)],
+  "hand-pumpkin": [sprite("hand-pumpkin", 1.02, 80, 35, 20)],
 
-  "feet-bunny": [sprite("feet-bunny-left", 1.222, 33, 89, 19), sprite("feet-bunny-right", 1.222, 66, 89, 19)],
+  "feet-bunny": [sprite("feet-bunny-left", 1.225, 33, 89, 19), sprite("feet-bunny-right", 1.225, 66, 89, 19)],
 };
 
 /** The two helper images of a fur: its silhouette (to cut clothes) and the paw drawn over them. */
@@ -153,17 +172,26 @@ export function layersFor(look: Look): Layer[] {
   const furId = (look.fur ?? DEFAULT_FUR) as FurId;
   const furBox = boxOf(ART[furId][0]);
   const { mask, paw } = furFiles(furId);
-  return LAYER_ORDER.flatMap((slot) => {
+  const toLayer = (s: Sprite): Layer => ({
+    src: s.src,
+    rotate: s.r,
+    ...boxOf(s),
+    ...(s.clip ? { mask: { src: mask, ...furBox } } : {}),
+  });
+  const spritesOf = (slot: Slot) => {
     const id = slot === "fur" ? furId : look[slot];
-    if (!id) return [];
-    const layers: Layer[] = ART[id].map((s) => ({
-      src: s.src,
-      rotate: s.r,
-      ...boxOf(s),
-      ...(s.clip ? { mask: { src: mask, ...furBox } } : {}),
-    }));
+    return id ? ART[id] : [];
+  };
+  const all = LAYER_ORDER.flatMap(spritesOf);
+  return LAYER_ORDER.flatMap((slot) => {
+    const own = spritesOf(slot).filter((s) => !s.behind && !s.front);
+    // Wings and the like go right behind the hamster (in front of capes).
+    if (slot === "fur") return [...all.filter((s) => s.behind), ...own].map(toLayer);
+    if (slot !== "body") return own.map(toLayer);
+    const worn = [...own, ...all.filter((s) => s.front)];
+    const layers = worn.map(toLayer);
     // The paw on the hip stays in front of the clothes, like in the sheet.
-    if (slot === "body") layers.push({ src: paw, rotate: 0, ...furBox });
+    if (worn.some((s) => s.clip)) layers.push({ src: paw, rotate: 0, ...furBox });
     return layers;
   });
 }
