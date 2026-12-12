@@ -131,7 +131,7 @@ async function loadOwnProfile(userId: string): Promise<State> {
   const now = new Date();
   const today = localDay(now);
 
-  const [me, screen, answers, summary, hobbies, requests, mine, noShows, late] = await Promise.all([
+  const [me, screen, answers, summary, hobbies, requests, mine, noShows, late, attended] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, display_name, birth_date, gender, city, social_style, same_gender_only, created_at")
@@ -149,6 +149,14 @@ async function loadOwnProfile(userId: string): Promise<State> {
     loadMyActivities(supabase),
     supabase.from("activity_participants").select("activity_id").eq("user_id", userId).eq("no_show", true),
     supabase.from("activity_withdrawals").select("activity_id").eq("user_id", userId).eq("late", true),
+    // Same rule as private.compute_trust: verified, confirmed with a code, not a no-show.
+    supabase
+      .from("activity_participants")
+      .select("activity_id, activities!inner(status)", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("activities.status", "verified")
+      .eq("no_show", false)
+      .not("confirmed_at", "is", null),
   ]);
   if (me.error || !me.data) return { kind: "error" };
 
@@ -188,7 +196,7 @@ async function loadOwnProfile(userId: string): Promise<State> {
     reinvite = pickReinvite(mine, (similar.data as ActivityCard[] | null) ?? [], userId, now);
   }
 
-  const verifiedCount = Math.max(summary?.verifiedActivitiesCount ?? 0, mine.filter((a) => a.status === "verified").length);
+  const verifiedCount = attended.count ?? 0;
   const minutesWon = verifiedMinutes(mine);
   const grid = screen.length > 0 ? hourlyTotals(screen, today) : null;
 
