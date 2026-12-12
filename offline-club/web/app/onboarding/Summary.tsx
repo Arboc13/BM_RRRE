@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SparkleIcon } from "@/app/_ui/icons";
 import { HABIT_CATEGORY_LABELS } from "@/lib/habits";
 import { Card, CardTitle, Confetti } from "../_ui/ui";
 import { primaryButton, secondaryButton } from "../_ui/styles";
@@ -65,7 +66,7 @@ export function SuccessScreen({
     <Card className="oc-pop relative mx-auto flex max-w-lg flex-col gap-6 overflow-hidden p-8 text-center" labelledBy="done-title">
       {celebrate && <Confetti pieces={36} />}
       <span className="oc-bob text-6xl" aria-hidden>
-        🎉
+        <SparkleIcon />
       </span>
       <div className="flex flex-col gap-2">
         <h1 id="done-title" tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">

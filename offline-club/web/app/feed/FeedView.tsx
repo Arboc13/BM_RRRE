@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SproutIcon } from "@/app/_ui/icons";
 import {
   ActivityActionError,
   formatStart,
@@ -310,7 +311,7 @@ function EmptyState() {
       <PageTitle eyebrow="Azi, offline" title="Încă nu avem activități pentru tine" />
       <Card className="relative max-w-2xl overflow-hidden">
         <span aria-hidden className="oc-bob absolute right-3 top-3 text-5xl opacity-80">
-          🌱
+          <SproutIcon />
         </span>
         <div className="flex flex-col gap-4 pr-14">
           <p className="text-stone-700">
