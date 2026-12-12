@@ -3,6 +3,7 @@ package ro.offlineclub.collector
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,6 +13,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Message
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -31,11 +34,12 @@ import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 
 /**
- * The launcher screen: the live OutThere site in a WebView, so the app has every feature of the site.
- * On the site's /conectare page (which shows the pairing code) a native bar opens the collector screen (MainActivity).
- * Built in code, without layouts or AppCompat, like MainActivity.
+ * The only screen: the live OutThere site in a WebView, so the app has every feature of the site.
+ * The site pairs the phone itself through `window.OutThereApp` (AppBridge, OC68); when the phone is paired
+ * but usage access is missing, a native bar under the page opens that setting.
+ * Built in code, without layouts or AppCompat.
  */
-class WebActivity : Activity() {
+class WebActivity : Activity(), AppBridge.Host {
     private val ink = Color.parseColor("#1E3D30")
     private val body = Color.parseColor("#5C5848")
     private val ground = Color.parseColor("#FCF6E6")
@@ -46,7 +50,8 @@ class WebActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private lateinit var offline: View
-    private lateinit var pairBar: View
+    private lateinit var usageBar: View
+    private lateinit var bridge: AppBridge
 
     /** Set when the main frame fails, so onPageFinished doesn't reveal the WebView's own error page. */
     private var failed = false
@@ -54,6 +59,7 @@ class WebActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled") // The site is a Next.js app; it needs JavaScript.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        bridge = AppBridge(this)
 
         webView = WebView(this).apply {
             setBackgroundColor(ground) // cream while the page loads, no white flash
@@ -62,6 +68,8 @@ class WebActivity : Activity() {
             settings.setSupportMultipleWindows(true) // target=_blank and window.open go through onCreateWindow
             webViewClient = SiteClient()
             webChromeClient = ChromeClient()
+            // Every bridge method checks that the main frame is on the site's host before doing anything.
+            addJavascriptInterface(bridge, "OutThereApp")
         }
         CookieManager.getInstance().setAcceptCookie(true)
 
@@ -71,13 +79,13 @@ class WebActivity : Activity() {
             progressBackgroundTintList = ColorStateList.valueOf(ground)
         }
         offline = offlineScreen().apply { visibility = View.GONE }
-        pairBar = pairingBar().apply { visibility = View.GONE }
+        usageBar = usageAccessBar().apply { visibility = View.GONE }
 
-        // The bar sits under the page rather than over it, so it never hides the site's "Copiază codul" button.
+        // The bar sits under the page rather than over it, so it never hides the site's own buttons.
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(pairBar, LinearLayout.LayoutParams(-1, -2))
+            addView(usageBar, LinearLayout.LayoutParams(-1, -2))
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(ground)
@@ -116,12 +124,22 @@ class WebActivity : Activity() {
         webView.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateUsageBar()
+        // Back from Settings (usage access) or from the background: let the page refresh.
+        bridge.usageAccessChanged()
+        // Opening the app also uploads, if the last upload is older than 15 minutes (as the old pairing screen did).
+        bridge.syncIfStale()
+    }
+
     override fun onPause() {
         super.onPause()
         CookieManager.getInstance().flush() // persist cookies even if the app is killed next
     }
 
     override fun onDestroy() {
+        bridge.shutdown()
         webView.destroy()
         super.onDestroy()
     }
@@ -139,11 +157,6 @@ class WebActivity : Activity() {
 
     private fun isSite(uri: Uri) = (uri.scheme == "https" || uri.scheme == "http") && uri.host.equals(siteHost, ignoreCase = true)
 
-    private fun isPairing(uri: Uri): Boolean {
-        val path = uri.path?.trimEnd('/') ?: return false
-        return path == "/conectare" || path.startsWith("/conectare/")
-    }
-
     /** True when the WebView must not load [uri] itself because another app takes it. */
     private fun routeAway(uri: Uri): Boolean = when {
         isSite(uri) -> false
@@ -151,10 +164,10 @@ class WebActivity : Activity() {
         else -> { openExternal(uri); true }
     }
 
-    /** The pairing bar shows only while the page is the site's /conectare (full loads and Next.js pushState alike). */
-    private fun updatePairBar(url: String?) {
-        val uri = url?.let(Uri::parse)
-        pairBar.visibility = if (uri != null && isSite(uri) && isPairing(uri) && !failed) View.VISIBLE else View.GONE
+    /** The usage-access bar shows while the phone is paired but Android usage access is off (never on the offline screen). */
+    private fun updateUsageBar() {
+        val show = !failed && Prefs(this).token != null && !UsageReader(this).hasUsageAccess()
+        usageBar.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     /** Maps, WhatsApp, mail, phone and any other site open in their own app (or the browser). */
@@ -187,22 +200,27 @@ class WebActivity : Activity() {
             request.isForMainFrame && routeAway(request.url)
 
         // Next.js links use history.pushState, which never reaches shouldOverrideUrlLoading, but does reach this.
-        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = updatePairBar(url)
+        // The bridge answers only while this URL is on the site's host.
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            bridge.mainFrameUrl = url
+        }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            bridge.mainFrameUrl = url
             failed = false
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            bridge.mainFrameUrl = url
             if (!failed) showOffline(false)
-            updatePairBar(url)
+            updateUsageBar()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             failed = true
             showOffline(true)
-            pairBar.visibility = View.GONE
+            usageBar.visibility = View.GONE
         }
     }
 
@@ -228,16 +246,55 @@ class WebActivity : Activity() {
         }
     }
 
-    // --- pairing bar ---
+    // --- bridge host (AppBridge.Host) ---
 
-    /** Mint card like MainActivity's steps: copy the code on the page, then paste it in the native screen. */
-    private fun pairingBar(): View = LinearLayout(this).apply {
+    override val context: Context get() = this
+    override val alive: Boolean get() = !isFinishing && !isDestroyed
+    override fun runOnUi(block: () -> Unit) = runOnUiThread(block)
+    override fun evaluate(script: String) = webView.evaluateJavascript(script, null)
+    override fun openUsageAccessSettings() = openUsageAccess()
+
+    override fun pairingChanged(justPaired: Boolean) {
+        updateUsageBar()
+        if (justPaired) askBatteryExemptionOnce()
+    }
+
+    private fun openUsageAccess() {
+        try {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Setarea nu poate fi deschisă pe acest telefon.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** After the first pairing: the system prompt to leave battery optimization, asked only once ever. */
+    private fun askBatteryExemptionOnce() {
+        if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
+        val ui = getSharedPreferences("app_ui", Context.MODE_PRIVATE)
+        if (ui.getBoolean("battery_asked", false)) return
+        ui.edit().putBoolean("battery_asked", true).apply()
+        askBatteryExemption()
+    }
+
+    /** System pop-up "Let OutThere always run in the background?"; falls back to the settings list. */
+    private fun askBatteryExemption() {
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    // --- usage-access bar ---
+
+    /** Mint card under the page: paired, but Android doesn't let the app read screen time yet. */
+    private fun usageAccessBar(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply { setColor(mint); cornerRadius = dp(24).toFloat() }
         setPadding(dp(18), dp(16), dp(18), dp(16))
-        addView(label("Copiază codul, apoi lipește-l în aplicație", 15f, ink, resources.getFont(R.font.inter_bold)))
+        addView(label("Permite accesul la timpul de ecran, ca să-ți arătăm obiceiurile", 15f, ink, resources.getFont(R.font.inter_bold)))
         addView(
-            pill("Conectează telefonul") { startActivity(Intent(this@WebActivity, MainActivity::class.java)) },
+            pill("Deschide setarea") { openUsageAccess() },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) },
         )
     }.let { card ->
@@ -270,7 +327,7 @@ class WebActivity : Activity() {
         )
     }
 
-    /** Dark-green pill button, as in MainActivity. */
+    /** Dark-green pill button (the OutThere brand). */
     private fun pill(s: String, onClick: () -> Unit) = Button(this).apply {
         text = s
         isAllCaps = false

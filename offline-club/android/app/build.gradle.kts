@@ -24,8 +24,8 @@ android {
         applicationId = "ro.outthere.collector"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         buildConfigField("String", "SUPABASE_URL", "\"${localProp("offlineclub.supabaseUrl")}\"")
         buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${localProp("offlineclub.supabaseAnonKey")}\"")

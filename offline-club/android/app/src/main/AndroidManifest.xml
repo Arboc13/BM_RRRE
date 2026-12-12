@@ -24,7 +24,9 @@
         android:label="OutThere"
         android:supportsRtl="true"
         android:theme="@style/Theme.OutThere">
-        <!-- Launcher: the live site in a WebView. Handles rotation itself so the page isn't reloaded. -->
+        <!-- The only screen: the live site in a WebView, which pairs the phone through a JS bridge (OC68).
+             Handles rotation itself so the page isn't reloaded. Its own taskAffinity: after updating from 0.1.0
+             the launcher icon could otherwise bring back an old task rooted at the removed native pairing screen. -->
         <activity
             android:name=".WebActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
@@ -38,12 +40,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- The native pairing and upload screen, opened by WebActivity from the bar on the site's /conectare page.
-             WebActivity has its own taskAffinity: after updating from 0.1.0 the old task (rooted at this screen) would
-             otherwise be brought back by the launcher icon instead of the site. -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
