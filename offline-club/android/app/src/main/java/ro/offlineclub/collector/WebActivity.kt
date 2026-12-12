@@ -32,19 +32,21 @@ import android.window.OnBackInvokedDispatcher
 
 /**
  * The launcher screen: the live OutThere site in a WebView, so the app has every feature of the site.
- * The native pairing/collector screen (MainActivity) opens when the site navigates to /conectare.
+ * On the site's /conectare page (which shows the pairing code) a native bar opens the collector screen (MainActivity).
  * Built in code, without layouts or AppCompat, like MainActivity.
  */
 class WebActivity : Activity() {
     private val ink = Color.parseColor("#1E3D30")
     private val body = Color.parseColor("#5C5848")
     private val ground = Color.parseColor("#FCF6E6")
+    private val mint = Color.parseColor("#BFE8D2")
     private val home: String = BuildConfig.SITE_URL
     private val siteHost: String? = Uri.parse(home).host
 
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
     private lateinit var offline: View
+    private lateinit var pairBar: View
 
     /** Set when the main frame fails, so onPageFinished doesn't reveal the WebView's own error page. */
     private var failed = false
@@ -69,10 +71,17 @@ class WebActivity : Activity() {
             progressBackgroundTintList = ColorStateList.valueOf(ground)
         }
         offline = offlineScreen().apply { visibility = View.GONE }
+        pairBar = pairingBar().apply { visibility = View.GONE }
 
+        // The bar sits under the page rather than over it, so it never hides the site's "Copiază codul" button.
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(pairBar, LinearLayout.LayoutParams(-1, -2))
+        }
         val root = FrameLayout(this).apply {
             setBackgroundColor(ground)
-            addView(webView, FrameLayout.LayoutParams(-1, -1))
+            addView(column, FrameLayout.LayoutParams(-1, -1))
             addView(offline, FrameLayout.LayoutParams(-1, -1))
             addView(progress, FrameLayout.LayoutParams(-1, dp(3), Gravity.TOP))
             // Keep the page clear of the status bar, the navigation bar and the keyboard.
@@ -135,16 +144,18 @@ class WebActivity : Activity() {
         return path == "/conectare" || path.startsWith("/conectare/")
     }
 
-    /** True when the WebView must not load [uri] itself: the pairing screen or another app takes it. */
+    /** True when the WebView must not load [uri] itself because another app takes it. */
     private fun routeAway(uri: Uri): Boolean = when {
-        isSite(uri) && isPairing(uri) -> { openPairing(); true }
         isSite(uri) -> false
         uri.scheme in setOf("about", "data", "blob", "javascript") -> false
         else -> { openExternal(uri); true }
     }
 
-    /** The native screen shows the pairing code field and the upload status, so it replaces the site's /conectare page. */
-    private fun openPairing() = startActivity(Intent(this, MainActivity::class.java))
+    /** The pairing bar shows only while the page is the site's /conectare (full loads and Next.js pushState alike). */
+    private fun updatePairBar(url: String?) {
+        val uri = url?.let(Uri::parse)
+        pairBar.visibility = if (uri != null && isSite(uri) && isPairing(uri) && !failed) View.VISIBLE else View.GONE
+    }
 
     /** Maps, WhatsApp, mail, phone and any other site open in their own app (or the browser). */
     private fun openExternal(uri: Uri) {
@@ -175,13 +186,8 @@ class WebActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             request.isForMainFrame && routeAway(request.url)
 
-        // Next.js links use history.pushState, which never reaches shouldOverrideUrlLoading.
-        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-            val uri = Uri.parse(url ?: return)
-            if (!isSite(uri) || !isPairing(uri)) return
-            openPairing()
-            if (view.canGoBack()) view.goBack() else view.loadUrl(home)
-        }
+        // Next.js links use history.pushState, which never reaches shouldOverrideUrlLoading, but does reach this.
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = updatePairBar(url)
 
         override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
             failed = false
@@ -189,12 +195,14 @@ class WebActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String?) {
             if (!failed) showOffline(false)
+            updatePairBar(url)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             failed = true
             showOffline(true)
+            pairBar.visibility = View.GONE
         }
     }
 
@@ -220,6 +228,27 @@ class WebActivity : Activity() {
         }
     }
 
+    // --- pairing bar ---
+
+    /** Mint card like MainActivity's steps: copy the code on the page, then paste it in the native screen. */
+    private fun pairingBar(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply { setColor(mint); cornerRadius = dp(24).toFloat() }
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+        addView(label("Copiază codul, apoi lipește-l în aplicație", 15f, ink, resources.getFont(R.font.inter_bold)))
+        addView(
+            pill("Conectează telefonul") { startActivity(Intent(this@WebActivity, MainActivity::class.java)) },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) },
+        )
+    }.let { card ->
+        // Cream margin around the card so it reads as a card, not a stripe.
+        FrameLayout(this).apply {
+            setBackgroundColor(ground)
+            setPadding(dp(12), dp(8), dp(12), dp(12))
+            addView(card)
+        }
+    }
+
     // --- offline screen ---
 
     private fun showOffline(show: Boolean) {
@@ -234,23 +263,24 @@ class WebActivity : Activity() {
         setPadding(dp(32), dp(32), dp(32), dp(32))
         addView(label("Nu ești online", 28f, ink, resources.getFont(R.font.inter_extrabold)))
         addView(label("Verifică internetul și încearcă din nou.", 15f, body, resources.getFont(R.font.inter_regular)), wrap(top = 10))
+        // The offline screen stays up until a load succeeds (onPageFinished without an error).
         addView(
-            Button(this@WebActivity).apply {
-                text = "Încearcă din nou"
-                isAllCaps = false
-                textSize = 15f
-                typeface = resources.getFont(R.font.inter_bold)
-                setTextColor(ground)
-                stateListAnimator = null
-                background = GradientDrawable().apply { setColor(ink); cornerRadius = dp(999).toFloat() }
-                setPadding(dp(28), dp(14), dp(28), dp(14))
-                // The offline screen stays up until a load succeeds (onPageFinished without an error).
-                setOnClickListener {
-                    if (webView.url.isNullOrEmpty()) webView.loadUrl(home) else webView.reload()
-                }
-            },
+            pill("Încearcă din nou") { if (webView.url.isNullOrEmpty()) webView.loadUrl(home) else webView.reload() },
             wrap(top = 24),
         )
+    }
+
+    /** Dark-green pill button, as in MainActivity. */
+    private fun pill(s: String, onClick: () -> Unit) = Button(this).apply {
+        text = s
+        isAllCaps = false
+        textSize = 15f
+        typeface = resources.getFont(R.font.inter_bold)
+        setTextColor(ground)
+        stateListAnimator = null
+        background = GradientDrawable().apply { setColor(ink); cornerRadius = dp(999).toFloat() }
+        setPadding(dp(28), dp(14), dp(28), dp(14))
+        setOnClickListener { onClick() }
     }
 
     private fun label(s: String, size: Float, color: Int, face: Typeface) = TextView(this).apply {
