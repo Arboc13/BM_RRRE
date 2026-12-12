@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { canJoin, formatStart, seatsLeft, type Suggestion } from "@/lib/activities";
 import { formatMinutes, type HabitCategory } from "@/lib/habits";
+import { isBonusSuggestion } from "@/lib/challenge";
 import { Confetti } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
+import BonusBadge from "./BonusBadge";
 import { STATUS_BADGE, insteadOfText, missingText, seatsText, statusLabel, trustGroups, whyLines } from "./present";
 
 const CATEGORY_EMOJI: Record<HabitCategory, string> = {
@@ -61,6 +63,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
             </span>
             <span className={`rounded-full px-2.5 py-1 font-semibold ${STATUS_BADGE[card.status]}`}>{statusLabel(card.status)}</span>
             {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar femei</span>}
+            {isBonusSuggestion(suggestion) && <BonusBadge className="px-2.5 py-1 text-xs" />}
           </div>
           <span aria-hidden className="oc-bob relative text-5xl leading-none drop-shadow-md sm:text-7xl">
             {CATEGORY_EMOJI[category]}
