@@ -19,7 +19,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ro.offlineclub.collector"
+        applicationId = "ro.outthere.collector"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
