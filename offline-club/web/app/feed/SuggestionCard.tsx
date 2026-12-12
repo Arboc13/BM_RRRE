@@ -2,29 +2,15 @@
 
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
+import { EventPhotoBackdrop } from "@/app/_ui/EventPhoto";
+import { CalendarIcon, PeopleIcon, PinIcon } from "@/app/_ui/icons";
 import { canJoin, formatStart, seatsLeft, type Suggestion } from "@/lib/activities";
-import { formatMinutes, type HabitCategory } from "@/lib/habits";
+import { formatMinutes } from "@/lib/habits";
 import { isBonusSuggestion } from "@/lib/challenge";
 import { Confetti } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
 import BonusBadge from "./BonusBadge";
 import { STATUS_BADGE, insteadOfText, missingText, seatsText, statusLabel, trustGroups, whyLines } from "./present";
-
-const CATEGORY_EMOJI: Record<HabitCategory, string> = {
-  games: "🎲",
-  social: "💬",
-  "short-video": "🎬",
-  streaming: "🍿",
-  music: "🎵",
-};
-
-const BANNERS: Record<HabitCategory, string> = {
-  games: "from-green-600 via-emerald-600 to-teal-600",
-  social: "from-emerald-600 via-green-600 to-lime-600",
-  "short-video": "from-teal-600 via-emerald-600 to-green-700",
-  streaming: "from-green-700 via-emerald-600 to-cyan-600",
-  music: "from-emerald-700 via-teal-600 to-green-600",
-};
 
 interface Props {
   suggestion: Suggestion;
@@ -42,7 +28,6 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
   const whyId = useId();
   const titleId = useId();
   const instead = insteadOfText(reason);
-  const category = card.category ?? "games";
   const left = seatsLeft(card);
   const fillPct = Math.min(100, (card.joined_count / Math.max(1, card.max_participants)) * 100);
   const minPct = Math.min(100, (card.min_participants / Math.max(1, card.max_participants)) * 100);
@@ -53,38 +38,32 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
       aria-labelledby={titleId}
       className="overflow-hidden rounded-3xl border border-white/60 bg-white/90 shadow-xl shadow-stone-900/5 backdrop-blur"
     >
-      <div className={`oc-gradient relative overflow-hidden bg-gradient-to-br ${BANNERS[category]} px-6 pb-7 pt-5 text-white sm:px-8`}>
-        <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-        <span aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/10" />
+      <div className="group relative flex min-h-[19rem] flex-col justify-between overflow-hidden bg-green-950 px-6 pb-8 pt-5 text-white sm:min-h-[22rem] sm:px-8">
+        <EventPhotoBackdrop card={card} priority />
         <div className="relative flex items-start justify-between gap-4">
           <div className="flex flex-wrap gap-2 text-xs font-medium">
-            <span className="rounded-full bg-white/20 px-2.5 py-1">
+            <span className="rounded-full bg-black/35 px-2.5 py-1">
               {card.format === "one_on_one" ? "1 la 1" : `Grup, ${card.min_participants}–${card.max_participants} oameni`}
             </span>
             <span className={`rounded-full px-2.5 py-1 font-semibold ${STATUS_BADGE[card.status]}`}>{statusLabel(card.status)}</span>
-            {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar femei</span>}
+            {card.women_only && <span className="rounded-full bg-black/35 px-2.5 py-1">Doar femei</span>}
             {isBonusSuggestion(suggestion) && <BonusBadge className="px-2.5 py-1 text-xs" />}
           </div>
-          <span aria-hidden className="oc-bob relative text-5xl leading-none drop-shadow-md sm:text-7xl">
-            {CATEGORY_EMOJI[category]}
-          </span>
         </div>
-        <h2 id={titleId} className="relative mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
-          {card.title}
-        </h2>
-        {instead && (
-          <p className="relative mt-4 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium backdrop-blur-sm">
-            {instead}
-          </p>
-        )}
+        <div className="oc-fade-up relative" style={{ animationDelay: "250ms" }}>
+          <h2 id={titleId} className="text-2xl font-bold tracking-tight drop-shadow-sm sm:text-4xl">
+            {card.title}
+          </h2>
+          {instead && <p className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-sm font-medium">{instead}</p>}
+        </div>
       </div>
 
       <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">
         <dl className="flex flex-col gap-3 text-sm">
-          <Fact icon="🗓️" label="Când">
+          <Fact icon={<CalendarIcon />} label="Când">
             {formatStart(card.starts_at)} · {formatMinutes(card.duration_minutes)}
           </Fact>
-          <Fact icon="📍" label="Unde">
+          <Fact icon={<PinIcon />} label="Unde">
             {card.place_name ? (
               <>
                 {card.place_name}
@@ -99,7 +78,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
               <span className="text-stone-500">Locul se anunță curând</span>
             )}
           </Fact>
-          <Fact icon="👥" label="Locuri">
+          <Fact icon={<PeopleIcon />} label="Locuri">
             <span className="tabular-nums">{seatsText(card)}</span>
             <span className="block text-xs text-stone-500">{missingText(card)}</span>
             <span
@@ -195,7 +174,7 @@ export default function SuggestionCard({ suggestion, joining, error, celebrate, 
   );
 }
 
-function Fact({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-lg">

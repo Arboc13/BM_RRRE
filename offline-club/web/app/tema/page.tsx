@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { EventPhotoBackdrop } from "@/app/_ui/EventPhoto";
 import { CloseIcon } from "@/app/_ui/icons";
 import "../_ui/motion.css";
 import { HamsterNote } from "../_ui/HamsterNote";
@@ -24,7 +25,10 @@ function FeedCard() {
       <div aria-hidden className="absolute inset-x-6 bottom-0 h-10 rounded-[28px] bg-butter" />
       <div aria-hidden className="absolute inset-x-3 bottom-3 h-10 rounded-[28px] bg-blush" />
       <article className="relative flex flex-col gap-4 rounded-[28px] bg-mint p-6 sm:p-8">
-        <div className="absolute -top-5 right-5 flex h-24 w-24 rotate-[10deg] flex-col items-center justify-center rounded-full bg-fur text-center leading-none">
+        <div className="group relative -mx-6 -mt-6 h-52 overflow-hidden rounded-t-[28px] bg-green-950 sm:-mx-8 sm:-mt-8 sm:h-60">
+          <EventPhotoBackdrop card={{ template_key: "board-games-night", category: "games" }} priority />
+        </div>
+        <div className="absolute -top-5 right-5 z-10 flex h-24 w-24 rotate-[10deg] flex-col items-center justify-center rounded-full bg-fur text-center leading-none">
           <span className="font-[family-name:var(--font-display)] text-2xl font-bold">−2 h</span>
           <span className="mt-1 text-xs font-extrabold">de jocuri pe telefon</span>
         </div>

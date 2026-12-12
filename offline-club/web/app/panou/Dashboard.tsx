@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PencilIcon, PhoneIcon, PhoneOffIcon, SparkleIcon } from "@/app/_ui/icons";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -129,7 +130,7 @@ export function Dashboard() {
           {view.habits.map((h) => (
             <li key={`${h.category}-${h.fromHour}`} className="rounded-xl bg-stone-100/80 px-3 py-2.5 text-sm">
               <span className="font-medium">{formatHabit(h, true)}</span>
-              <span className="mt-0.5 block text-xs text-stone-500">{h.source === "phone" ? "📱 din telefon" : "📝 din chestionar"}</span>
+              <span className="mt-0.5 block text-xs text-stone-500">{h.source === "phone" ? <><PhoneIcon /> din telefon</> : <><PencilIcon /> din chestionar</>}</span>
             </li>
           ))}
         </ul>
@@ -154,7 +155,7 @@ export function Dashboard() {
     return (
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="oc-fade-up flex flex-col items-center gap-3 py-10 text-center lg:col-span-2">
-          <span className="oc-bob text-6xl" aria-hidden>📵</span>
+          <span className="oc-bob text-6xl" aria-hidden><PhoneOffIcon /></span>
           <h2 className="text-xl font-bold">Niciun telefon conectat</h2>
           <p className="max-w-md text-stone-600">
             Conectează telefonul ca să vezi aici cât timp stai pe el, pe ore și pe aplicații. Datele le vezi doar tu.
@@ -208,7 +209,7 @@ export function Dashboard() {
             Ora cu cel mai mult telefon azi: <strong>{formatHour(view.peak)}</strong>
           </p>
         )}
-        {below && <p className="mt-3 text-sm font-semibold">Bravo, azi ești mai mult offline! 🎉</p>}
+        {below && <p className="mt-3 text-sm font-semibold">Bravo, azi ești mai mult offline! <SparkleIcon /></p>}
       </section>
 
       {/* Hours of the selected day */}

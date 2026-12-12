@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LockIcon, RepeatIcon } from "@/app/_ui/icons";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authJson } from "@/lib/auth/fetch";
@@ -435,7 +436,7 @@ function HabitsCard({ habits, grid }: { habits: Habit[]; grid: number[][] | null
   const max = grid ? Math.max(1, ...grid.flat()) : 1;
   return (
     <Card labelledBy="habits-title">
-      <CardTitle id="habits-title" aside={<span className="text-xs text-stone-400">🔒 văzute doar de tine</span>}>
+      <CardTitle id="habits-title" aside={<span className="text-xs text-stone-400"><LockIcon /> văzute doar de tine</span>}>
         Obiceiurile tale
       </CardTitle>
       {habits.length === 0 ? (
@@ -520,7 +521,7 @@ function ReinviteCard({ reinvite }: { reinvite: Reinvite }) {
     <Card className="oc-pop relative overflow-hidden border-amber-100 bg-gradient-to-br from-amber-50 via-white to-emerald-50">
       <div className="flex flex-wrap items-center gap-4">
         <span className="oc-bob text-4xl" aria-hidden>
-          🔁
+          <RepeatIcon />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-bold tracking-tight">{title}</h2>

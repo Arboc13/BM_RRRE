@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { EventThumb } from "@/app/_ui/EventPhoto";
+import { SproutIcon } from "@/app/_ui/icons";
 import {
   ActivityActionError,
   formatStart,
@@ -271,12 +273,14 @@ export default function FeedView() {
                       type="button"
                       onClick={() => goTo(i)}
                       aria-current={i === pos ? "true" : undefined}
-                      className={`oc-lift flex w-full flex-col gap-1 rounded-xl border px-3 py-2.5 text-left transition ${
+                      className={`group oc-lift flex w-full items-center gap-3 rounded-xl border p-2 pr-3 text-left transition active:scale-[0.98] ${
                         i === pos
                           ? "border-green-700 bg-white shadow-md ring-1 ring-green-700"
                           : "border-stone-200/80 bg-white/60 hover:bg-white"
                       }`}
                     >
+                      <EventThumb card={s.card} className={`h-14 w-14 ${i === pos ? "ring-2 ring-fur ring-offset-1" : ""}`} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex items-center justify-between gap-2 text-xs text-stone-500">
                         <span className="tabular-nums">{formatStart(s.card.starts_at)}</span>
                         {s.card.i_joined ? (
@@ -292,6 +296,7 @@ export default function FeedView() {
                         {isBonusSuggestion(s) && <BonusBadge />}
                       </span>
                       {instead && <span className="line-clamp-1 text-xs text-stone-500">{instead}</span>}
+                      </span>
                     </button>
                   </li>
                 );
@@ -317,7 +322,7 @@ function EmptyState() {
       <PageTitle eyebrow="Azi, offline" title="Încă nu avem activități pentru tine" />
       <Card className="relative max-w-2xl overflow-hidden">
         <span aria-hidden className="oc-bob absolute right-3 top-3 text-5xl opacity-80">
-          🌱
+          <SproutIcon />
         </span>
         <div className="flex flex-col gap-4 pr-14">
           <p className="text-stone-700">

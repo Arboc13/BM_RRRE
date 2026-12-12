@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { EventPhotoBackdrop } from "@/app/_ui/EventPhoto";
+import { CalendarIcon, CompassIcon, PeopleIcon, PinIcon } from "@/app/_ui/icons";
 import {
   ActivityActionError,
   STATUS_LABELS,
@@ -146,37 +148,34 @@ function Detail({
           aria-labelledby="activity-title"
           className="overflow-hidden rounded-3xl border border-white/60 bg-white/90 shadow-xl shadow-stone-900/5 backdrop-blur"
         >
-          <header
-            className={`oc-gradient relative overflow-hidden bg-gradient-to-br px-6 pb-7 pt-5 text-white sm:px-8 ${
-              card.status === "cancelled" ? "from-stone-500 via-stone-600 to-stone-700" : "from-green-600 via-emerald-600 to-teal-700"
-            }`}
-          >
-            <span aria-hidden className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
-            <span aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/10" />
+          <header className="group relative flex min-h-[19rem] flex-col justify-between overflow-hidden bg-green-950 px-6 pb-8 pt-5 text-white sm:min-h-[22rem] sm:px-8">
+            <EventPhotoBackdrop card={card} muted={card.status === "cancelled"} priority />
             <div className="relative flex flex-wrap items-center gap-2 text-xs font-medium">
-              <span className="rounded-full bg-white/20 px-2.5 py-1">
+              <span className="rounded-full bg-black/35 px-2.5 py-1">
                 {card.format === "one_on_one" ? "1 la 1" : `Grup, ${card.min_participants}–${card.max_participants} oameni`}
               </span>
-              {card.women_only && <span className="rounded-full bg-white/20 px-2.5 py-1">Doar pentru femei</span>}
-              {card.i_joined && <span className="rounded-full bg-white/20 px-2.5 py-1">Ești înscris</span>}
+              {card.women_only && <span className="rounded-full bg-black/35 px-2.5 py-1">Doar pentru femei</span>}
+              {card.i_joined && <span className="rounded-full bg-black/35 px-2.5 py-1">Ești înscris</span>}
               <span className="rounded-full bg-white px-2.5 py-1 text-stone-900">{STATUS_LABELS[card.status]}</span>
             </div>
-            <h1 id="activity-title" className="relative mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-              {card.title}
-            </h1>
-            <p className="relative mt-3 inline-flex rounded-full bg-black/20 px-3 py-1 text-sm font-medium backdrop-blur-sm" aria-live="polite">
-              {phaseLine(phase, now)}
-            </p>
+            <div className="oc-fade-up relative" style={{ animationDelay: "250ms" }}>
+              <h1 id="activity-title" className="text-3xl font-bold tracking-tight drop-shadow-sm sm:text-4xl">
+                {card.title}
+              </h1>
+              <p className="mt-3 inline-flex rounded-full bg-black/35 px-3 py-1 text-sm font-medium" aria-live="polite">
+                {phaseLine(phase, now)}
+              </p>
+            </div>
           </header>
 
           <div className="grid gap-6 px-6 py-6 sm:px-8 md:grid-cols-2">
             <dl className="flex flex-col gap-4 text-sm">
-              <Fact icon="🗓️" label="Când">
+              <Fact icon={<CalendarIcon />} label="Când">
                 {formatStart(card.starts_at, now)} ·{" "}
                 {new Date(card.starts_at).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}
                 <span className="block text-stone-500">Durează {formatDuration(card.duration_minutes)}</span>
               </Fact>
-              <Fact icon="📍" label="Unde">
+              <Fact icon={<PinIcon />} label="Unde">
                 {card.place_name ? (
                   <>
                     <span className="font-medium">{card.place_name}</span>
@@ -205,7 +204,7 @@ function Detail({
                   <span className="text-stone-500">Locul se anunță în curând.</span>
                 )}
               </Fact>
-              <Fact icon="👥" label="Locuri">
+              <Fact icon={<PeopleIcon />} label="Locuri">
                 <SeatBar joined={card.joined_count} min={card.min_participants} max={card.max_participants} />
               </Fact>
             </dl>
@@ -442,7 +441,7 @@ function NotFound() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/80 p-10 text-center shadow-sm backdrop-blur">
       <span aria-hidden className="oc-bob text-5xl">
-        🧭
+        <CompassIcon />
       </span>
       <h1 className="text-2xl font-bold">Nu găsim activitatea</h1>
       <p className="text-stone-600">Poate a trecut, a fost anulată înainte să te înscrii sau linkul nu e corect.</p>
@@ -458,7 +457,7 @@ function NotFound() {
   );
 }
 
-function Fact({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <span aria-hidden className="text-lg leading-6">

@@ -24,7 +24,7 @@ export function Card({
       id={id}
       style={style}
       aria-labelledby={labelledBy}
-      className={`rounded-3xl border border-stone-200 bg-white p-5 ${lift ? "oc-lift" : ""} ${className}`}
+      className={`oc-reveal rounded-3xl border border-stone-200 bg-white p-5 ${lift ? "oc-lift" : ""} ${className}`}
     >
       {children}
     </section>
