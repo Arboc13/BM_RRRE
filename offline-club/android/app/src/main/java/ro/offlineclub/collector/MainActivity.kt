@@ -135,11 +135,14 @@ class MainActivity : Activity() {
                 setBackgroundColor(ground)
                 isFillViewport = true
                 addView(page)
-                // Keep content clear of the status bar and the navigation bar.
+                // Keep content clear of the status bar, the navigation bar and the keyboard.
+                // Android 15+ draws edge-to-edge and no longer resizes for the keyboard (adjustResize is ignored).
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     setOnApplyWindowInsetsListener { v, insets ->
                         val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                        val ime = insets.getInsets(WindowInsets.Type.ime())
+                        v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                        if (ime.bottom > 0) v.post { revealFocused(v as ScrollView) }
                         insets
                     }
                 }
@@ -450,6 +453,16 @@ class MainActivity : Activity() {
     private fun showNotice(message: String) {
         noticeBox.text = message
         noticeBox.visibility = View.VISIBLE
+    }
+
+    /** Scrolls so the focused field and the button under it (about 120 dp) sit above the keyboard. */
+    private fun revealFocused(scroll: ScrollView) {
+        val focused = scroll.findFocus() ?: return
+        val r = android.graphics.Rect(0, 0, focused.width, focused.height)
+        scroll.offsetDescendantRectToMyCoords(focused, r)
+        val visibleBottom = scroll.scrollY + scroll.height - scroll.paddingBottom
+        val wanted = r.bottom + dp(120)
+        if (wanted > visibleBottom) scroll.smoothScrollBy(0, wanted - visibleBottom)
     }
 
     // --- pieces ---
