@@ -21,7 +21,7 @@ export function impressionError(code: string | undefined): string {
     case "23505":
       return "Ai lăsat deja o impresie acestei persoane pentru activitatea asta.";
     case "42501":
-      return "Poți lăsa impresii doar participanților, după ce activitatea a fost verificată cu coduri.";
+      return "Poți lăsa impresii doar celor care au fost acolo, după ce activitatea a fost verificată și ați confirmat amândoi cu cod.";
     case "23514":
       return `Alege 1–${MAX_TAGS_PER_IMPRESSION} etichete din listă.`;
     default:
@@ -32,7 +32,7 @@ export function impressionError(code: string | undefined): string {
 /** Message for a failed friend request insert; null when a request is already open (fine). */
 export function friendRequestError(code: string | undefined): string | null {
   if (code === "23505") return null;
-  if (code === "42501") return "Poți adăuga ca prieten doar pe cineva cu care ai avut o activitate verificată.";
+  if (code === "42501") return "Poți adăuga ca prieten doar pe cineva cu care ai fost la o activitate verificată, după ce ați confirmat amândoi cu cod.";
   return "Nu am putut trimite cererea. Încearcă din nou.";
 }
 

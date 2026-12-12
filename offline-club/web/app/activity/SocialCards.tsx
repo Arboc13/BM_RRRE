@@ -23,8 +23,7 @@ async function loadSocial(): Promise<Loaded | null> {
   if (!me) return null;
   const [rows, mine] = await Promise.all([
     loadFriendRequests(supabase),
-    // Before migration 0011 is applied the table is missing: show no invites instead of failing.
-    loadMyInvites(supabase, me).catch(() => ({ invites: [], cards: new Map() })),
+    loadMyInvites(supabase, me),
   ]);
   const requests = incomingRequests(rows, me);
   const invites = pendingInvitesForMe(mine.invites, mine.cards, me, new Date());
@@ -35,8 +34,10 @@ async function loadSocial(): Promise<Loaded | null> {
 
 /** "Cereri de prietenie" and "Invitații" on /activity. */
 export function SocialCards() {
-  const [data, setData] = useState<Loaded | null>(null);
+  // undefined = loading, null = signed out.
+  const [data, setData] = useState<Loaded | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -46,9 +47,27 @@ export function SocialCards() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (failed) return null;
+  if (failed) {
+    return (
+      <div className={`${alertError} flex flex-wrap items-center justify-between gap-3`} role="alert">
+        Nu am putut încărca invitațiile și cererile de prietenie.
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setData(undefined);
+            setAttempt((n) => n + 1);
+          }}
+          className={`${secondaryButton} w-auto px-4 py-2 text-sm`}
+        >
+          Încearcă din nou
+        </button>
+      </div>
+    );
+  }
+  if (data === null) return null;
   if (!data) return <div className="h-28 animate-pulse rounded-2xl bg-white/60 motion-reduce:animate-none" aria-hidden />;
 
   return (

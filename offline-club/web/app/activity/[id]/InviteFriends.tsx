@@ -21,21 +21,23 @@ export function InviteFriends({ card, userId }: { card: ActivityCard; userId: st
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [justSent, setJustSent] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     const supabase = getSupabaseBrowserClient();
-    Promise.all([loadFriends(supabase, userId), loadSentInvites(supabase, card.id, userId).catch(() => [])])
+    Promise.all([loadFriends(supabase, userId), loadSentInvites(supabase, card.id, userId)])
       .then(([f, s]) => {
         if (!active) return;
         setFriends(f);
         setSent(s);
       })
-      .catch(() => active && setError("Nu am putut încărca lista de prieteni."));
+      .catch(() => active && setLoadFailed(true));
     return () => {
       active = false;
     };
-  }, [card.id, userId]);
+  }, [card.id, userId, attempt]);
 
   async function invite(friend: Friend) {
     setBusy(friend.id);
@@ -71,7 +73,22 @@ export function InviteFriends({ card, userId }: { card: ActivityCard; userId: st
       >
         Invită prieteni
       </CardTitle>
-      {!friends && !error && <div className="h-16 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" aria-hidden />}
+      {loadFailed && (
+        <div className={`${alertError} flex flex-wrap items-center justify-between gap-3`} role="alert">
+          Nu am putut încărca lista de prieteni.
+          <button
+            type="button"
+            onClick={() => {
+              setLoadFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+            className={`${secondaryButton} w-auto px-4 py-1.5 text-sm`}
+          >
+            Încearcă din nou
+          </button>
+        </div>
+      )}
+      {!friends && !loadFailed && <div className="h-16 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" aria-hidden />}
       {friends && friends.length === 0 && (
         <p className="text-sm text-stone-600">
           Încă nu ai prieteni în Offline Club. După o activitate verificată, apasă „Adaugă ca prieten” când lași impresii.
