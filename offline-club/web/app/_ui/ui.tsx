@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
-/* Building blocks in the OC39 "Joacă" theme, shared by every real page. Motion lives in motion.css. */
+/* Building blocks in the OC39 theme (OutThere brand), shared by every real page. Motion lives in motion.css. */
 
 export function Card({
   children,
@@ -41,17 +42,11 @@ export function CardTitle({ id, children, aside }: { id?: string; children: Reac
   );
 }
 
-/** Ink dot with a lilac "o", plus the lowercase name. */
+/** The OutThere logo: the hamster peeking over the wordmark. Sits on the cream ground it was drawn on. */
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
-  const mark = size === "lg" ? "h-10 w-10 text-base" : "h-8 w-8 text-sm";
   return (
-    <Link href={href} className="flex items-center gap-2">
-      <span
-        className={`flex items-center justify-center rounded-full bg-ink font-extrabold text-lilac ${mark}`}
-      >
-        o
-      </span>
-      <span className={`font-extrabold lowercase tracking-tight ${size === "lg" ? "text-xl" : "text-lg"}`}>Offline Club</span>
+    <Link href={href} className="flex shrink-0 items-center">
+      <Image src="/brand/logo.png" alt="OutThere" width={640} height={307} priority className={size === "lg" ? "h-16 w-auto" : "h-11 w-auto"} />
     </Link>
   );
 }
@@ -61,7 +56,7 @@ export function Backdrop() {
   return null;
 }
 
-const CONFETTI_COLORS = ["#c4b5fd", "#a7f3d0", "#fde68a", "#ff7a59", "#1c1433", "#6a48de"];
+const CONFETTI_COLORS = ["#fda245", "#bfe8d2", "#fde68a", "#ffb8a3", "#1e3d30", "#7a3e12"];
 
 /** A one-shot burst of confetti from the centre of its (relative) parent. */
 export function Confetti({ pieces = 28 }: { pieces?: number }) {
@@ -88,7 +83,7 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; titl
   return (
     <div className="max-w-3xl">
       {eyebrow && <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">{eyebrow}</p>}
-      <h1 className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">{title}</h1>
+      <h1 className="mt-1 text-4xl font-bold sm:text-5xl">{title}</h1>
       {children && <p className="mt-2 text-stone-600">{children}</p>}
     </div>
   );

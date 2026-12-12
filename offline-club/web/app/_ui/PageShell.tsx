@@ -6,7 +6,7 @@ import { SiteHeader } from "./SiteHeader";
 /** Frame of every signed-in page: sticky header, content, footer. */
 export function PageShell({ active, children, wide = true }: { active: string; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="relative min-h-screen bg-white text-stone-900">
+    <div className="relative min-h-screen bg-stone-50 text-stone-900">
       <RequireAuth>
         <SiteHeader active={active} />
         <main className={`oc-fade-up relative mx-auto px-4 py-8 sm:px-6 ${wide ? "max-w-7xl" : "max-w-5xl"}`}>

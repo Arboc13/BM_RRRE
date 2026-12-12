@@ -29,7 +29,7 @@ export function SiteHeader({ active }: { active: string }) {
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-stone-200 bg-white">
+    <header className="sticky top-0 z-20 border-b border-stone-200 bg-stone-50">
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
         <Logo href="/panou" />
         <nav className="flex flex-1 gap-1 overflow-x-auto">
@@ -61,7 +61,7 @@ export function SiteHeader({ active }: { active: string }) {
           type="button"
           onClick={signOut}
           disabled={busy}
-          className="rounded-full border-2 border-stone-900 bg-white px-3.5 py-1.5 text-sm font-semibold transition hover:bg-stone-900 hover:text-white disabled:opacity-60"
+          className="rounded-full border-2 border-stone-900 bg-transparent px-3.5 py-1.5 text-sm font-semibold transition hover:bg-stone-900 hover:text-white disabled:opacity-60"
         >
           {busy ? "Se iese…" : "Ieși"}
         </button>

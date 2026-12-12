@@ -1,67 +1,77 @@
 @import "tailwindcss";
 
-/* OC39 theme "Joacă": white ground, ink text, lilac/violet as the one accent, mint, butter and coral for play. */
+/* OC39 theme "Joacă" in the OutThere brand: cream ground, forest ink, hamster orange, mint/butter/blush for play. */
 :root {
-  --background: #ffffff;
-  --foreground: #1c1433;
+  --background: #fcf6e6;
+  --foreground: #1e3d30;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-bricolage);
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fredoka);
   --font-mono: var(--font-geist-mono);
 }
 
 /* ponytail: pages hardcode green/emerald/teal/stone classes in ~300 places, so the theme remaps those palettes
    here instead of touching every page. Upgrade path: semantic tokens (bg-accent, text-muted) page by page. */
 @theme {
-  --color-ink: #1c1433;
-  --color-lilac: #c4b5fd;
-  --color-mint: #a7f3d0;
+  --color-ink: #1e3d30;
+  --color-cream: #fcf6e6;
+  --color-fur: #fda245;
+  --color-outline: #7a3e12;
+  --color-mint: #bfe8d2;
   --color-butter: #fde68a;
-  --color-coral: #ff7a59;
+  --color-blush: #ffb8a3;
 
-  /* green, emerald and teal all become one violet accent (white text passes 4.5:1 from 600 up). */
-  --color-green-50: #f5f2ff;
-  --color-green-100: #ece6ff;
-  --color-green-200: #dcd2fe;
-  --color-green-300: #c4b5fd;
-  --color-green-400: #a48bfa;
-  --color-green-500: #8464f0;
-  --color-green-600: #6a48de;
-  --color-green-700: #5636c4;
-  --color-green-800: #44299c;
-  --color-green-900: #2f1d6e;
-  --color-green-950: #1e1248;
-  --color-emerald-50: #f5f2ff;
-  --color-emerald-100: #ece6ff;
-  --color-emerald-200: #dcd2fe;
-  --color-emerald-300: #c4b5fd;
-  --color-emerald-400: #a48bfa;
-  --color-emerald-500: #8464f0;
-  --color-emerald-600: #6a48de;
-  --color-emerald-700: #5636c4;
-  --color-emerald-800: #44299c;
-  --color-emerald-900: #2f1d6e;
-  --color-emerald-950: #1e1248;
-  --color-teal-500: #8464f0;
-  --color-teal-600: #6a48de;
-  --color-teal-700: #5636c4;
-  --color-teal-800: #44299c;
+  /* green, emerald and teal all become the logo's forest green (white text passes 4.5:1 from 500 up). */
+  --color-green-50: #f0f6f1;
+  --color-green-100: #ddede2;
+  --color-green-200: #bfdcc9;
+  --color-green-300: #93c2a5;
+  --color-green-400: #5e9c78;
+  --color-green-500: #3e7d5a;
+  --color-green-600: #2e6447;
+  --color-green-700: #245039;
+  --color-green-800: #1e3d30;
+  --color-green-900: #172f25;
+  --color-green-950: #0e1e17;
+  --color-emerald-50: #f0f6f1;
+  --color-emerald-100: #ddede2;
+  --color-emerald-200: #bfdcc9;
+  --color-emerald-300: #93c2a5;
+  --color-emerald-400: #5e9c78;
+  --color-emerald-500: #3e7d5a;
+  --color-emerald-600: #2e6447;
+  --color-emerald-700: #245039;
+  --color-emerald-800: #1e3d30;
+  --color-emerald-900: #172f25;
+  --color-emerald-950: #0e1e17;
+  --color-teal-50: #f0f6f1;
+  --color-teal-100: #ddede2;
+  --color-teal-200: #bfdcc9;
+  --color-teal-300: #93c2a5;
+  --color-teal-400: #5e9c78;
+  --color-teal-500: #3e7d5a;
+  --color-teal-600: #2e6447;
+  --color-teal-700: #245039;
+  --color-teal-800: #1e3d30;
+  --color-teal-900: #172f25;
+  --color-teal-950: #0e1e17;
 
-  /* stone becomes a lilac-tinted neutral ending in ink. */
-  --color-stone-50: #faf9fc;
-  --color-stone-100: #f3f1f8;
-  --color-stone-200: #e7e3f0;
-  --color-stone-300: #d2cce0;
-  --color-stone-400: #9c94b0;
-  --color-stone-500: #6f6787;
-  --color-stone-600: #574f70;
-  --color-stone-700: #423a5b;
-  --color-stone-800: #2d2645;
-  --color-stone-900: #1c1433;
-  --color-stone-950: #110b22;
+  /* stone becomes a warm cream-tinted neutral ending in forest ink; stone-50 is the logo's cream. */
+  --color-stone-50: #fcf6e6;
+  --color-stone-100: #f6eeda;
+  --color-stone-200: #eae0c8;
+  --color-stone-300: #d8ccaf;
+  --color-stone-400: #a89f88;
+  --color-stone-500: #75705f;
+  --color-stone-600: #5c5848;
+  --color-stone-700: #474435;
+  --color-stone-800: #2f3a30;
+  --color-stone-900: #1e3d30;
+  --color-stone-950: #12271e;
 }
 
 body {
@@ -71,5 +81,6 @@ body {
 }
 
 h1, h2, h3 {
-  letter-spacing: -0.03em;
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.01em;
 }
