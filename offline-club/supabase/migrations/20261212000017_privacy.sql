@@ -145,7 +145,7 @@ grant select on public.activity_cards to authenticated;
 -- Joining a generated activity: no blocks either way, same-gender rule on both sides.
 -- A trigger rather than a check in join_activity, so every insert path is covered.
 -- Non-generated (v1) activities keep their own rules (0003/0008 insert policy).
--- Errors: 42501 with a Romanian message.
+-- Errors: P0001 with a Romanian message (the site shows P0001 messages as they are).
 -- ---------------------------------------------------------------------------
 create or replace function private.activity_participants_check_join()
 returns trigger
@@ -168,7 +168,7 @@ begin
        and ap.user_id <> new.user_id
        and private.is_blocked_between(ap.user_id, new.user_id)
   ) then
-    raise exception 'Nu te poți înscrie la această activitate.' using errcode = '42501';
+    raise exception 'Nu te poți înscrie la această activitate.';
   end if;
 
   if exists (
@@ -177,8 +177,7 @@ begin
        and ap.user_id <> new.user_id
        and private.same_gender_conflict(ap.user_id, new.user_id)
   ) then
-    raise exception 'Nu te poți înscrie: la activitate e cineva care vrea doar persoane de același gen, sau tu ai ales asta.'
-      using errcode = '42501';
+    raise exception 'Nu te poți înscrie: la activitate e cineva care vrea doar persoane de același gen, sau tu ai ales asta.';
   end if;
 
   return new;
