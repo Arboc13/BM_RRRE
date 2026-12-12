@@ -10,8 +10,6 @@ export const NIGHT_END_HOUR = 7;
 export const CHALLENGE_TOLERANCE_MINUTES = 5;
 /** Extra activities the next day after a success. */
 export const CHALLENGE_BONUS_COUNT = 2;
-/** Note the database writes on bonus suggestions (migration 0010). */
-export const CHALLENGE_BONUS_NOTE = "Bonus pentru provocarea fără telefon";
 
 export type HabitWindow = Pick<Habit, "category" | "days" | "fromHour" | "toHour">;
 
@@ -45,6 +43,8 @@ export function currentHabitWindows(now: Date, habits: readonly HabitWindow[]): 
 }
 
 /**
+ * Which window the site asks for (offer_challenge's p_ends_at hint); the database decides the
+ * real end (migration 0022: whole hours, at least one full hour counted, server-side 07:00).
  * How long a challenge offered now lasts:
  *  - after the max hour (or at night): until 07:00 next morning;
  *  - inside a habit window: until the window ends (never past the max hour);
@@ -150,58 +150,14 @@ export function formatUntil(endsAt: Date, now: Date): string {
   return sameDay ? `ora ${time}` : `mâine la ${time}`;
 }
 
-export interface UsageHour {
-  /** Local day, YYYY-MM-DD. */
-  day: string;
-  hour: number;
-  minutes: number;
-}
-
-/**
- * Phone minutes inside [start, end): hourly rows that overlap the window, partial hours pro rata.
- * Same rule as finish_challenge() in migration 0010.
- */
-export function usedMinutesInWindow(rows: readonly UsageHour[], start: Date, end: Date): number {
-  let total = 0;
-  for (const r of rows) {
-    const [y, m, d] = r.day.split("-").map(Number);
-    const blockStart = new Date(y, m - 1, d, r.hour).getTime();
-    const overlap = Math.min(end.getTime(), blockStart + HOUR_MS) - Math.max(start.getTime(), blockStart);
-    if (overlap > 0) total += (r.minutes * overlap) / HOUR_MS;
-  }
-  return Math.round(total);
-}
-
-/** Success = at most a few minutes on the phone during the window. */
-export function isChallengeSuccess(usedMinutes: number, tolerance = CHALLENGE_TOLERANCE_MINUTES): boolean {
-  return usedMinutes <= tolerance;
-}
-
 /** Bonus suggestions are ranks 6–7, marked in the reason by migration 0010. */
 export function isBonusSuggestion(s: { rank: number; reason: object }): boolean {
   return s.rank > 5 || (s.reason as { bonus?: unknown }).bonus === "challenge";
 }
 
-export interface TimeWonCard {
-  status: string;
-  duration_minutes: number;
-  i_joined: boolean;
-}
-
-/** Minutes at verified activities the user took part in. */
-export function timeWonMinutes(cards: readonly TimeWonCard[]): number {
-  return cards.reduce((sum, c) => (c.i_joined && c.status === "verified" ? sum + Math.max(0, c.duration_minutes) : sum), 0);
-}
-
 export function splitMinutes(total: number): { hours: number; minutes: number } {
   const t = Math.max(0, Math.round(total));
   return { hours: Math.floor(t / 60), minutes: t % 60 };
-}
-
-/** Animated counter value at `progress` (0..1), ease-out, exactly `target` at the end. */
-export function countUp(target: number, progress: number): number {
-  const p = Math.min(1, Math.max(0, progress));
-  return Math.round(target * (1 - (1 - p) ** 3));
 }
 
 /** "azi", "mâine" or "pe 14.12" for a YYYY-MM-DD day. */

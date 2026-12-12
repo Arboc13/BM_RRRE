@@ -2,7 +2,8 @@
 
 import { useId, type RefObject } from "react";
 import { CHALLENGE_BONUS_COUNT } from "@/lib/challenge";
-import { useDialogFocus } from "@/lib/challenge/useDialogFocus";
+import { useDialogFocus } from "@/app/_ui/useDialogFocus";
+import { PhoneOffIcon } from "@/app/_ui/icons";
 import { primaryButton, secondaryButton } from "@/app/_ui/styles";
 
 /** The pop-up the phone shows: "Accepți provocarea?" with Accept / Nu acum. Escape = Nu acum. */
@@ -38,7 +39,7 @@ export default function ChallengeDialog({
       >
         <div className="flex items-start gap-4">
           <span aria-hidden className="oc-pulse flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-stone-100 text-2xl">
-            📵
+            <PhoneOffIcon />
           </span>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Offline Club · acum</p>

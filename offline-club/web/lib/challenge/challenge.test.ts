@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHALLENGE_TOLERANCE_MINUTES,
   NIGHT_END_HOUR,
   challengeTrigger,
   challengeWindow,
-  countUp,
   countdown,
   countdownAnnouncement,
   dayLabel,
   formatCountdown,
   formatUntil,
   isBonusSuggestion,
-  isChallengeSuccess,
   splitMinutes,
-  timeWonMinutes,
-  usedMinutesInWindow,
 } from "./logic";
 
 // 12 Dec 2026 is a Saturday (weekday 5 with 0 = Monday).
@@ -122,46 +117,11 @@ describe("formatUntil", () => {
   });
 });
 
-describe("usedMinutesInWindow / isChallengeSuccess", () => {
-  const rows = [
-    { day: "2026-12-12", hour: 21, minutes: 30 },
-    { day: "2026-12-12", hour: 22, minutes: 2 },
-    { day: "2026-12-12", hour: 23, minutes: 1 },
-    { day: "2026-12-13", hour: 8, minutes: 50 },
-  ];
-
-  it("counts hours inside the window and partial hours pro rata", () => {
-    // From 21:40: a third of hour 21 (10 min) + 2 + 1; hour 8 is after the window.
-    expect(usedMinutesInWindow(rows, at(12, 21, 40), at(13, 7))).toBe(13);
-    expect(usedMinutesInWindow(rows, at(12, 22), at(13, 7))).toBe(3);
-  });
-
-  it("tolerates a few minutes", () => {
-    expect(isChallengeSuccess(3)).toBe(true);
-    expect(isChallengeSuccess(CHALLENGE_TOLERANCE_MINUTES)).toBe(true);
-    expect(isChallengeSuccess(CHALLENGE_TOLERANCE_MINUTES + 1)).toBe(false);
-  });
-});
-
 describe("time won", () => {
-  const card = (status: string, minutes: number, joined = true) => ({ status, duration_minutes: minutes, i_joined: joined });
-
-  it("sums verified activities the user took part in", () => {
-    expect(timeWonMinutes([card("verified", 90), card("verified", 60), card("confirmed", 120), card("verified", 45, false)])).toBe(150);
-    expect(timeWonMinutes([])).toBe(0);
-  });
-
   it("splits minutes into hours and minutes", () => {
     expect(splitMinutes(150)).toEqual({ hours: 2, minutes: 30 });
     expect(splitMinutes(45)).toEqual({ hours: 0, minutes: 45 });
-  });
-
-  it("counts up with easing and lands exactly on the target", () => {
-    expect(countUp(150, 0)).toBe(0);
-    expect(countUp(150, 1)).toBe(150);
-    expect(countUp(150, 2)).toBe(150);
-    expect(countUp(150, 0.5)).toBeGreaterThan(75);
-    expect(countUp(150, 0.5)).toBeLessThan(150);
+    expect(splitMinutes(89.6)).toEqual({ hours: 1, minutes: 30 });
   });
 });
 

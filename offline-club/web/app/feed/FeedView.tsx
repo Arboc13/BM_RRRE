@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EventThumb } from "@/app/_ui/EventPhoto";
 import { SproutIcon } from "@/app/_ui/icons";
 import {
@@ -15,6 +15,7 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Card, CardTitle, PageTitle } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
+import { useReducedMotion } from "@/app/_ui/useReducedMotion";
 import { isBonusSuggestion } from "@/lib/challenge";
 import BonusBadge from "./BonusBadge";
 import ChallengeBanner from "./ChallengeBanner";
@@ -24,20 +25,6 @@ import { STATUS_BADGE, clampIndex, insteadOfText, optimisticJoin, slideAnnouncem
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready" };
 
 const LOAD_ERROR = "Nu am putut încărca activitățile de azi. Verifică internetul și încearcă din nou.";
-
-const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
-function subscribeReduced(cb: () => void) {
-  const mq = window.matchMedia(REDUCED_QUERY);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-}
-function useReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReduced,
-    () => window.matchMedia(REDUCED_QUERY).matches,
-    () => false,
-  );
-}
 
 export default function FeedView() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -171,7 +158,7 @@ export default function FeedView() {
     );
   }
 
-  if (!current) return <EmptyState />;
+  if (!current) return <EmptyState onBonus={() => void fetchAll()} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -259,7 +246,7 @@ export default function FeedView() {
         </div>
 
         <aside className="flex flex-col gap-4">
-          <ChallengeBanner />
+          <ChallengeBanner onBonus={() => void fetchAll()} />
           <Card labelledBy="feed-day-list">
             <CardTitle id="feed-day-list" aside={<span className="text-xs text-stone-400">{count} azi</span>}>
               Ziua ta
@@ -316,7 +303,7 @@ export default function FeedView() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ onBonus }: { onBonus: () => void }) {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle eyebrow="Azi, offline" title="Încă nu avem activități pentru tine" />
@@ -343,7 +330,7 @@ function EmptyState() {
               Completează profilul: orașul, hobby-urile și cât de social ești.
             </li>
           </ol>
-          <ChallengeBanner />
+          <ChallengeBanner onBonus={onBonus} />
           <p className="text-sm text-stone-500">Dacă le-ai făcut deja, revino puțin mai târziu: sugestiile de azi sunt pe drum.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/conectare" className={`${primaryButton} sm:w-auto`}>
