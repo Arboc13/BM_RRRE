@@ -5,12 +5,15 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -40,7 +43,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = green
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -57,7 +59,7 @@ class MainActivity : Activity() {
 
         // 2. Connect
         codeInput = EditText(this).apply {
-            hint = "Codul de pe site, ex. K7MX2P"
+            hint = "ex. K7MX2P"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             filters = arrayOf(InputFilter.LengthFilter(6), InputFilter.AllCaps())
             textSize = 22f
@@ -90,7 +92,25 @@ class MainActivity : Activity() {
         )
         root.addView(text("Pe server ajung doar numele aplicației, categoria, ziua, ora și minutele. Fără conținut, fără locație.", 12f, color = muted).withTop(16))
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(
+            ScrollView(this).apply {
+                setBackgroundColor(Color.parseColor("#FAFAF9"))
+                addView(root)
+                // Keep content clear of the status bar and the navigation bar.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    setOnApplyWindowInsetsListener { v, insets ->
+                        val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                        insets
+                    }
+                }
+            },
+        )
+        // After setContentView (the decor view must exist). Android 15+ draws edge-to-edge: dark status-bar icons on the light background.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(light, light)
+        }
     }
 
     override fun onResume() {
