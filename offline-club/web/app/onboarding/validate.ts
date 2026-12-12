@@ -2,8 +2,11 @@
  * Pure onboarding validation. No React, no Supabase: easy to unit-test.
  * Messages are Romanian because they are shown directly in the UI.
  */
+import { HABIT_CATEGORY_LABELS, type HabitCategory } from "@/lib/habits";
+import { MAX_ACTIVITY_HOURS, type MaxActivityHour, type TimeWindow } from "./questionnaire";
 
-export type Gender = "M" | "F";
+/** "X" = "Prefer să nu spun". */
+export type Gender = "M" | "F" | "X";
 export type SocialStyle = "introvert" | "middle" | "extrovert";
 
 export interface OnboardingInput {
@@ -19,6 +22,12 @@ export interface OnboardingInput {
   sameGenderOnly: boolean;
   shareHabits: boolean;
   gdprConsent: boolean;
+  /** Latest hour the user can be at an activity (profiles.max_activity_hour). */
+  maxActivityHour: MaxActivityHour;
+  /** Initial questionnaire (onboarding_answers). */
+  categories: HabitCategory[];
+  timeWindows: TimeWindow[];
+  wantLess: HabitCategory[];
 }
 
 export type OnboardingField =
@@ -29,7 +38,11 @@ export type OnboardingField =
   | "location"
   | "socialStyle"
   | "hobbyIds"
-  | "gdprConsent";
+  | "gdprConsent"
+  | "categories"
+  | "timeWindows"
+  | "wantLess"
+  | "maxActivityHour";
 
 export type OnboardingErrors = Partial<Record<OnboardingField, string>>;
 
@@ -89,7 +102,7 @@ export function validateOnboarding(input: OnboardingInput, today: string): Onboa
     else if (age < MIN_AGE) errors.birthDate = "Trebuie să ai cel puțin 18 ani ca să folosești Offline Club.";
   }
 
-  if (input.gender !== "M" && input.gender !== "F") errors.gender = "Alege genul.";
+  if (input.gender !== "M" && input.gender !== "F" && input.gender !== "X") errors.gender = "Alege o variantă.";
 
   const city = input.city.trim();
   if (!city) errors.city = "Scrie orașul în care locuiești.";
@@ -116,7 +129,33 @@ export function validateOnboarding(input: OnboardingInput, today: string): Onboa
     errors.gdprConsent = "Ai nevoie de acord ca să continui.";
   }
 
+  if (!MAX_ACTIVITY_HOURS.includes(input.maxActivityHour)) {
+    errors.maxActivityHour = "Alege până la ce oră poți ieși.";
+  }
+
+  if (input.categories.length === 0) errors.categories = "Alege cel puțin o categorie.";
+  const windowError = validateWindows(input.categories, input.timeWindows);
+  if (windowError) errors.timeWindows = windowError;
+  if (input.wantLess.some((c) => !input.categories.includes(c))) {
+    errors.wantLess = "Poți alege doar dintre categoriile de mai sus.";
+  }
+
   return errors;
+}
+
+/** Every chosen category needs one window: whole hours, start before end, end by midnight, at least one day. */
+function validateWindows(categories: HabitCategory[], windows: TimeWindow[]): string | undefined {
+  for (const category of categories) {
+    const label = HABIT_CATEGORY_LABELS[category];
+    const w = windows.find((x) => x.category === category);
+    if (!w) return `Spune-ne când stai pe ${label}.`;
+    const hoursOk =
+      Number.isInteger(w.fromHour) && Number.isInteger(w.toHour) && w.fromHour >= 0 && w.toHour <= 24 && w.fromHour < w.toHour;
+    if (!hoursOk) return `Intervalul pentru ${label} nu e valid: ora de început trebuie să fie înainte de ora de sfârșit.`;
+    if (w.days.length === 0) return `Alege cel puțin o zi pentru ${label}.`;
+    if (!w.days.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)) return `Zilele pentru ${label} nu sunt valide.`;
+  }
+  return undefined;
 }
 
 export function hasErrors(errors: OnboardingErrors): boolean {
@@ -140,6 +179,7 @@ export interface ProfileRow {
   social_style: SocialStyle;
   same_gender_only: boolean;
   share_habits: boolean;
+  max_activity_hour: MaxActivityHour;
 }
 
 /** Maps a validated form to the profiles row. Call only when validation passed. */
@@ -153,8 +193,37 @@ export function toProfileRow(userId: string, input: OnboardingInput): ProfileRow
     lat: input.lat === null ? null : approximate(input.lat),
     lng: input.lng === null ? null : approximate(input.lng),
     social_style: input.socialStyle,
-    same_gender_only: input.sameGenderOnly,
+    // "Same gender only" means nothing when the gender is not given.
+    same_gender_only: input.gender === "X" ? false : input.sameGenderOnly,
     share_habits: input.shareHabits,
+    max_activity_hour: input.maxActivityHour,
+  };
+}
+
+/** Row upserted into public.onboarding_answers (own row). */
+export interface AnswersRow {
+  user_id: string;
+  categories: HabitCategory[];
+  time_windows: { category: HabitCategory; from_hour: number; to_hour: number; days: number[] }[];
+  want_less: HabitCategory[];
+  updated_at: string;
+}
+
+/** Maps a validated questionnaire to the onboarding_answers row; windows of unchosen categories are dropped. */
+export function toAnswersRow(userId: string, input: OnboardingInput, now: string): AnswersRow {
+  return {
+    user_id: userId,
+    categories: [...input.categories],
+    time_windows: input.timeWindows
+      .filter((w) => input.categories.includes(w.category))
+      .map((w) => ({
+        category: w.category,
+        from_hour: w.fromHour,
+        to_hour: w.toHour,
+        days: [...new Set(w.days)].sort((a, b) => a - b),
+      })),
+    want_less: input.wantLess.filter((c) => input.categories.includes(c)),
+    updated_at: now,
   };
 }
 
