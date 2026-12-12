@@ -393,22 +393,31 @@ class MainActivity : Activity() {
 
     private fun disconnect(deleteData: Boolean) {
         val token = Prefs(this).token
-        Sync.cancel(this)
-        Prefs(this).disconnect()
-        refresh()
+        // Deleting server data needs the token, so keep it until the server confirms.
+        if (token == null || !deleteData) clearLocal()
         if (token == null) return
         worker.execute {
             val error = try {
                 SupabaseApi.fromBuildConfig().unpair(token, deleteData)
                 null
             } catch (e: Exception) {
-                "Telefonul s-a deconectat aici, dar serverul nu a confirmat (${e.message}). Îl poți deconecta și de pe site."
+                e.message ?: "fără răspuns"
             }
             runOnUiThread {
-                if (error != null) showError(error)
-                else showNotice(if (deleteData) "Deconectat. Datele de pe server au fost șterse." else "Deconectat.")
+                if (deleteData && error == null) clearLocal()
+                when {
+                    error == null -> showNotice(if (deleteData) "Deconectat. Datele de pe server au fost șterse." else "Deconectat.")
+                    deleteData -> showError("Datele de pe server nu au fost șterse ($error). Telefonul a rămas conectat, încearcă din nou.")
+                    else -> showError("Telefonul s-a deconectat aici, dar serverul nu a confirmat ($error). Îl poți deconecta și de pe site.")
+                }
             }
         }
+    }
+
+    private fun clearLocal() {
+        Sync.cancel(this)
+        Prefs(this).disconnect()
+        refresh()
     }
 
     private fun syncNow() {
