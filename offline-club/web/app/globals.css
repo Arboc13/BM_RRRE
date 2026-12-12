@@ -1,21 +1,86 @@
 @import "tailwindcss";
 
+/* OC39 theme "Joacă" in the OutThere brand: cream ground, forest ink, hamster orange, mint/butter/blush for play. */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
+  --background: #fcf6e6;
+  --foreground: #1e3d30;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fredoka);
   --font-mono: var(--font-geist-mono);
 }
 
-/* Light only: the /demo3 design (stone background, white cards) has no dark variant yet. */
+/* ponytail: pages hardcode green/emerald/teal/stone classes in ~300 places, so the theme remaps those palettes
+   here instead of touching every page. Upgrade path: semantic tokens (bg-accent, text-muted) page by page. */
+@theme {
+  --color-ink: #1e3d30;
+  --color-cream: #fcf6e6;
+  --color-fur: #fda245;
+  --color-outline: #7a3e12;
+  --color-mint: #bfe8d2;
+  --color-butter: #fde68a;
+  --color-blush: #ffb8a3;
+
+  /* green, emerald and teal all become the logo's forest green (white text passes 4.5:1 from 500 up). */
+  --color-green-50: #f0f6f1;
+  --color-green-100: #ddede2;
+  --color-green-200: #bfdcc9;
+  --color-green-300: #93c2a5;
+  --color-green-400: #5e9c78;
+  --color-green-500: #3e7d5a;
+  --color-green-600: #2e6447;
+  --color-green-700: #245039;
+  --color-green-800: #1e3d30;
+  --color-green-900: #172f25;
+  --color-green-950: #0e1e17;
+  --color-emerald-50: #f0f6f1;
+  --color-emerald-100: #ddede2;
+  --color-emerald-200: #bfdcc9;
+  --color-emerald-300: #93c2a5;
+  --color-emerald-400: #5e9c78;
+  --color-emerald-500: #3e7d5a;
+  --color-emerald-600: #2e6447;
+  --color-emerald-700: #245039;
+  --color-emerald-800: #1e3d30;
+  --color-emerald-900: #172f25;
+  --color-emerald-950: #0e1e17;
+  --color-teal-50: #f0f6f1;
+  --color-teal-100: #ddede2;
+  --color-teal-200: #bfdcc9;
+  --color-teal-300: #93c2a5;
+  --color-teal-400: #5e9c78;
+  --color-teal-500: #3e7d5a;
+  --color-teal-600: #2e6447;
+  --color-teal-700: #245039;
+  --color-teal-800: #1e3d30;
+  --color-teal-900: #172f25;
+  --color-teal-950: #0e1e17;
+
+  /* stone becomes a warm cream-tinted neutral ending in forest ink; stone-50 is the logo's cream. */
+  --color-stone-50: #fcf6e6;
+  --color-stone-100: #f6eeda;
+  --color-stone-200: #eae0c8;
+  --color-stone-300: #d8ccaf;
+  --color-stone-400: #a89f88;
+  --color-stone-500: #75705f;
+  --color-stone-600: #5c5848;
+  --color-stone-700: #474435;
+  --color-stone-800: #2f3a30;
+  --color-stone-900: #1e3d30;
+  --color-stone-950: #12271e;
+}
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.01em;
 }

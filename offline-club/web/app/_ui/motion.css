@@ -1,4 +1,4 @@
-/* Motion shared by every real page, same look as /demo3 (OC31). Plain CSS, no animation library.
+/* Motion shared by every real page (OC39 theme keeps state motion, drops the blobs and the shine). Plain CSS, no animation library.
    Everything turns off with reduced motion. */
 
 @keyframes oc-fade-up {
@@ -108,3 +108,7 @@
   }
   .oc-lift:hover { transform: none; }
 }
+
+/* OC39: no blurred blobs and no glossy shine. */
+.oc-blob { display: none; }
+.oc-shine::after { display: none; }

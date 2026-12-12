@@ -1,11 +1,12 @@
+import { ClockIcon, DiceIcon, PhoneIcon } from "@/app/_ui/icons";
 import type { ReactNode } from "react";
 import "../_ui/motion.css";
 import { Backdrop, Logo } from "../_ui/ui";
 
 const PROMISES = [
-  { icon: "📱", text: "Telefonul îți spune când stai degeaba pe el." },
-  { icon: "🎲", text: "Primești 5 activități pe zi, exact la orele acelea." },
-  { icon: "⏱️", text: "Vezi cât timp ai câștigat cu oameni reali." },
+  { icon: <PhoneIcon />, text: "Telefonul îți spune când stai degeaba pe el." },
+  { icon: <DiceIcon />, text: "Primești 5 activități pe zi, exact la orele acelea." },
+  { icon: <ClockIcon />, text: "Vezi cât timp ai câștigat cu oameni reali." },
 ];
 
 /** Login and sign-up: green story panel on the left (desktop), the form on a card on the right. */
@@ -14,7 +15,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <div className="relative grid min-h-screen bg-stone-50 text-stone-900 lg:grid-cols-[1fr_1.1fr]">
       <aside className="oc-gradient relative hidden overflow-hidden bg-gradient-to-br from-green-700 via-emerald-600 to-teal-700 p-10 text-white lg:flex lg:flex-col">
         <span aria-hidden className="oc-bob absolute -bottom-6 -right-6 text-[12rem] leading-none opacity-15">
-          🎲
+          <DiceIcon />
         </span>
         <div className="[&_span]:text-white">
           <Logo size="lg" />
