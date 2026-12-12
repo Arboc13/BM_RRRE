@@ -39,11 +39,18 @@ const catalog = (): ShopItem[] => [
 ];
 
 describe("catalog", () => {
-  it("has a drawing for every item the migration sells, and nothing else", () => {
-    const sql = readFileSync(new URL("../../../supabase/migrations/20261212000015_hamster_shop.sql", import.meta.url), "utf8");
+  it("has a drawing for every item the migrations sell, and nothing else", () => {
+    const migration = (name: string) => readFileSync(new URL(`../../../supabase/migrations/${name}.sql`, import.meta.url), "utf8");
+    const sql = migration("20261212000015_hamster_shop");
     const values = sql.slice(sql.indexOf("insert into public.hamster_items"), sql.indexOf("alter table public.hamster_items"));
+    // 0024 takes four items out again
+    const removal = migration("20261212000024_remove_hamster_items");
+    const gone = removal.slice(removal.indexOf("delete from public.hamster_items"));
+    const removed = [...gone.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
+    expect(removed).toHaveLength(4);
     const ids = [...values.matchAll(/\('([a-z0-9-]+)',\s+'([a-z]+)'/g)].map((m) => m[1]);
-    expect(ids.sort()).toEqual([...ITEM_IDS].sort());
+    expect(removed.every((id) => ids.includes(id))).toBe(true);
+    expect(ids.filter((id) => !removed.includes(id)).sort()).toEqual([...ITEM_IDS].sort());
     for (const [, id, slot] of values.matchAll(/\('([a-z0-9-]+)',\s+'([a-z]+)'/g)) {
       expect(id.startsWith(`${slot}-`), id).toBe(true);
     }
@@ -94,15 +101,14 @@ describe("art", () => {
   });
 
   it("draws capes behind the hamster, clothes on it with the paw in front, hats on top", () => {
-    const layers = layersFor({ fur: "fur-panda", hat: "hat-crown", back: "back-hero-cape", body: "body-hoodie", feet: "feet-bunny" });
+    const layers = layersFor({ fur: "fur-panda", hat: "hat-crown", back: "back-hero-cape", body: "body-hoodie", hand: "hand-lollipop" });
     expect(layers.map((l) => file(l.src))).toEqual([
       "back-hero-cape.webp",
       "fur-panda.webp",
       "body-hoodie.webp",
       "back-hero-cape-clasp.webp",
       "fur-panda-paw.webp",
-      "feet-bunny-left.webp",
-      "feet-bunny-right.webp",
+      "hand-lollipop.webp",
       "hat-crown.webp",
     ]);
     const fur = layers[1];
@@ -116,13 +122,13 @@ describe("art", () => {
   });
 
   it("draws the bee's wings behind the hamster and the wizard robe over the clothes", () => {
-    expect(layersFor({ back: "back-purple-cape", body: "body-bee" }).map((l) => file(l.src))).toEqual([
-      "back-purple-cape.webp",
+    expect(layersFor({ back: "back-hero-cape", body: "body-bee" }).map((l) => file(l.src))).toEqual([
+      "back-hero-cape.webp",
       "body-bee-wings.webp",
       "fur-golden.webp",
       "body-bee.webp",
       "body-bee-antennae.webp",
-      "back-purple-cape-clasp.webp",
+      "back-hero-cape-clasp.webp",
       "fur-golden-paw.webp",
     ]);
     expect(layersFor({ back: "back-wizard", body: "body-shirt" }).map((l) => file(l.src))).toEqual([
@@ -223,6 +229,6 @@ describe("groupBySlot", () => {
     expect(groups.map((g) => g.slot)).toEqual(["fur", "hat", "neck", "back"]);
     expect(groups[0].items.map((i) => i.id)).toEqual(["fur-golden", "fur-snow"]);
     expect(groups[0].label).toBe("Blană");
-    expect(SLOTS).toHaveLength(9);
+    expect(SLOTS).toHaveLength(7);
   });
 });

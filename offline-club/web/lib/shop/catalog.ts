@@ -1,9 +1,10 @@
 /**
  * The hamster shop catalog as the site knows it. Prices, names and who owns what come from the
- * database (supabase/migrations/20261212000015_hamster_shop.sql); here are only the ids the
+ * database (supabase/migrations/20261212000015_hamster_shop.sql, minus the four items 0024 took
+ * out: headphones, bunny slippers, purple cape, bandana); here are only the ids the
  * avatar can draw (sprites in ./art.ts), slot labels and unlock hints.
  */
-export const SLOTS = ["fur", "body", "hat", "eyes", "neck", "back", "hand", "ears", "feet"] as const;
+export const SLOTS = ["fur", "body", "hat", "eyes", "neck", "back", "hand"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<Slot, string> = {
@@ -14,8 +15,6 @@ export const SLOT_LABELS: Record<Slot, string> = {
   neck: "La gât",
   back: "Pe spate",
   hand: "În lăbuță",
-  ears: "Căști",
-  feet: "În picioare",
 };
 
 export const ITEM_IDS = [
@@ -57,13 +56,10 @@ export const ITEM_IDS = [
   "eyes-stars",
   "eyes-hearts",
   "eyes-monocle",
-  "ears-headphones",
   "neck-scarf",
-  "neck-bandana",
   "neck-bow",
   "neck-tie",
   "back-hero-cape",
-  "back-purple-cape",
   "back-wizard",
   "back-explorer",
   "back-hiking",
@@ -71,7 +67,6 @@ export const ITEM_IDS = [
   "hand-lollipop",
   "hand-snow-globe",
   "hand-pumpkin",
-  "feet-bunny",
 ] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 export type FurId = Extract<ItemId, `fur-${string}`>;

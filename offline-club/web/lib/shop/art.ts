@@ -110,20 +110,13 @@ export const ART: Record<ItemId, Sprite[]> = {
   "eyes-hearts": [sprite("eyes-hearts", 0.431, 51.6, 40.5, 32, HEAD_TILT)],
   "eyes-monocle": [sprite("eyes-monocle", 1.4, 59.6, 42.5, 11)],
 
-  "ears-headphones": [sprite("ears-headphones", 0.85, 45, 20, 42, HEAD_TILT)],
-
   "neck-scarf": [tucked(sprite("neck-scarf", 1.103, 49, 70, 32))],
-  "neck-bandana": [tucked(sprite("neck-bandana", 0.7, 51, 65, 32, -5))],
   "neck-bow": [sprite("neck-bow", 0.541, 52, 61.8, 17, -5)],
   "neck-tie": [sprite("neck-tie", 1.811, 52, 66.5, 10, -3)],
 
   "back-hero-cape": [
     sprite("back-hero-cape", 0.778, 49, 66, 76),
     over(sprite("back-hero-cape-clasp", 0.983, 52, 61, 9, -5)),
-  ],
-  "back-purple-cape": [
-    sprite("back-purple-cape", 1.091, 49, 56, 76),
-    over(sprite("back-purple-cape-clasp", 0.774, 52, 61.5, 14, -5)),
   ],
   // A robe worn over the clothes, its sleeve up the waving arm.
   "back-wizard": [over(tucked(sprite("back-wizard", 0.917, 50, 60.5, 71)))],
@@ -134,15 +127,13 @@ export const ART: Record<ItemId, Sprite[]> = {
   "hand-lollipop": [sprite("hand-lollipop", 1.385, 80, 39.5, 13)],
   "hand-snow-globe": [sprite("hand-snow-globe", 1.255, 80, 33, 18)],
   "hand-pumpkin": [sprite("hand-pumpkin", 1.02, 80, 35, 20)],
-
-  "feet-bunny": [sprite("feet-bunny-left", 1.225, 33, 89, 19), sprite("feet-bunny-right", 1.225, 66, 89, 19)],
 };
 
 /** The two helper images of a fur: its silhouette (to cut clothes) and the paw drawn over them. */
 export const furFiles = (id: FurId) => ({ mask: src(`${id}-mask`), paw: src(`${id}-paw`) });
 
 /** Back to front: capes and backpacks behind the hamster, hats on top. */
-export const LAYER_ORDER: readonly Slot[] = ["back", "fur", "body", "feet", "neck", "hand", "eyes", "ears", "hat"];
+export const LAYER_ORDER: readonly Slot[] = ["back", "fur", "body", "neck", "hand", "eyes", "hat"];
 
 export interface Box {
   left: number;
