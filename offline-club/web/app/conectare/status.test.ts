@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   activeCode,
+  formatAgo,
   formatExpiry,
   formatHourRow,
   formatMinutes,
   hoursSince,
-  isPhoneConnected,
   isStale,
   localDay,
   type PairingCodeRow,
@@ -32,17 +32,24 @@ describe("activeCode", () => {
     expect(activeCode(codes, NOW)?.code).toBe("BBBBBB");
   });
 
+  it("skips codes a phone already used", () => {
+    const used = code("AAAAAA", new Date(2026, 11, 12, 16), new Date(2026, 11, 12, 16, 30), new Date(2026, 11, 12, 16, 5));
+    expect(activeCode([used], NOW)).toBeNull();
+  });
+
   it("returns null when every code expired", () => {
     expect(activeCode([code("AAAAAA", new Date(2026, 11, 1), new Date(2026, 11, 8))], NOW)).toBeNull();
     expect(activeCode([], NOW)).toBeNull();
   });
 });
 
-describe("isPhoneConnected", () => {
-  it("is true once any code was used, even an expired one", () => {
-    const used = code("AAAAAA", new Date(2026, 11, 1), new Date(2026, 11, 8), new Date(2026, 11, 2));
-    expect(isPhoneConnected([used])).toBe(true);
-    expect(isPhoneConnected([code("BBBBBB", NOW, new Date(2026, 11, 19))])).toBe(false);
+describe("formatAgo", () => {
+  it("says how long ago the phone was last seen", () => {
+    expect(formatAgo(null, NOW)).toBe("niciodată");
+    expect(formatAgo(new Date(2026, 11, 12, 16, 20).toISOString(), NOW)).toBe("chiar acum");
+    expect(formatAgo(new Date(2026, 11, 12, 16, 5).toISOString(), NOW)).toBe("acum 15 min");
+    expect(formatAgo(new Date(2026, 11, 12, 13, 20).toISOString(), NOW)).toBe("acum 3 h");
+    expect(formatAgo(new Date(2026, 11, 9, 16, 20).toISOString(), NOW)).toBe("acum 3 zile");
   });
 });
 

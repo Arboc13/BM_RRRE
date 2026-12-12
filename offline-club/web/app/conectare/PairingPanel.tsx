@@ -5,13 +5,14 @@ import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   activeCode,
+  formatAgo,
   formatExpiry,
   formatHourRow,
   formatMinutes,
   hoursSince,
-  isPhoneConnected,
   isStale,
   localDay,
+  type DeviceRow,
   type HourRow,
   type PairingCodeRow,
 } from "./status";
@@ -22,6 +23,7 @@ const POLL_MS = 15_000;
 
 interface PhoneState {
   codes: PairingCodeRow[];
+  devices: DeviceRow[];
   last: HourRow | null;
   todayMinutes: number;
 }
@@ -40,7 +42,7 @@ const STEPS = [
   {
     icon: "🔢",
     title: "Scrie codul",
-    body: "La pasul 2 din aplicație scrii codul de aici. De acum trimite singură, o dată pe oră.",
+    body: "La pasul 2 din aplicație scrii codul de aici, în cel mult 10 minute. De acum trimite singură, o dată pe oră.",
   },
 ];
 
@@ -48,12 +50,16 @@ async function loadPhoneState(): Promise<PhoneState> {
   const supabase = getSupabaseBrowserClient();
   const today = localDay(new Date());
   // RLS returns only the signed-in user's rows.
-  const [codes, last, todayRows] = await Promise.all([
+  const [codes, devices, last, todayRows] = await Promise.all([
     supabase
       .from("pairing_codes")
       .select("code, expires_at, used_at, created_at")
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("device_tokens")
+      .select("id, device_name, created_at, last_seen")
+      .order("created_at", { ascending: false }),
     supabase
       .from("screen_time_hourly")
       .select("day, hour")
@@ -62,10 +68,11 @@ async function loadPhoneState(): Promise<PhoneState> {
       .limit(1),
     supabase.from("screen_time_hourly").select("minutes").eq("day", today),
   ]);
-  const error = codes.error ?? last.error ?? todayRows.error;
+  const error = codes.error ?? devices.error ?? last.error ?? todayRows.error;
   if (error) throw error;
   return {
     codes: (codes.data ?? []) as PairingCodeRow[],
+    devices: (devices.data ?? []) as DeviceRow[],
     last: ((last.data ?? [])[0] as HourRow | undefined) ?? null,
     todayMinutes: (todayRows.data ?? []).reduce((sum, r) => sum + (r.minutes as number), 0),
   };
@@ -85,7 +92,7 @@ export function PairingPanel() {
   const refresh = useCallback(async () => {
     try {
       const next = await loadPhoneState();
-      const connected = isPhoneConnected(next.codes);
+      const connected = next.devices.length > 0;
       if (wasConnected.current === false && connected) {
         setCelebrate(true);
         setTimeout(() => setCelebrate(false), 1600);
@@ -124,6 +131,15 @@ export function PairingPanel() {
     setBusy(false);
   }
 
+  async function disconnectDevice(id: string) {
+    const { error: err } = await getSupabaseBrowserClient().from("device_tokens").delete().eq("id", id);
+    if (err) {
+      console.error("conectare: disconnect failed", err);
+      setError("Nu am putut deconecta telefonul. Încearcă din nou.");
+    }
+    await refresh();
+  }
+
   async function copy(code: string) {
     try {
       await navigator.clipboard.writeText(code);
@@ -135,7 +151,7 @@ export function PairingPanel() {
   }
 
   const current = state ? activeCode(state.codes, now) : null;
-  const connected = state ? isPhoneConnected(state.codes) : false;
+  const connected = state ? state.devices.length > 0 : false;
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -192,7 +208,8 @@ export function PairingPanel() {
         {state && !current && (
           <>
             <p className="mt-3 max-w-lg text-white/85">
-              Codul leagă telefonul de contul tău. E valabil 7 zile și îl scrii o singură dată în aplicație.
+              Codul leagă telefonul de contul tău. E valabil 10 minute și merge o singură dată: după aceea telefonul
+              primește propria cheie și nu mai are nevoie de el.
             </p>
             <button
               type="button"
@@ -227,7 +244,7 @@ export function PairingPanel() {
         <CardTitle id="stare-titlu">Telefonul tău</CardTitle>
         <div aria-live="polite" className="flex flex-1 flex-col">
           {state ? (
-            <PhoneStatus connected={connected} state={state} now={now} />
+            <PhoneStatus connected={connected} state={state} now={now} onDisconnect={disconnectDevice} />
           ) : (
             <p className="text-sm text-stone-500">Se încarcă…</p>
           )}
@@ -276,7 +293,17 @@ export function PairingPanel() {
   );
 }
 
-function PhoneStatus({ connected, state, now }: { connected: boolean; state: PhoneState; now: Date }) {
+function PhoneStatus({
+  connected,
+  state,
+  now,
+  onDisconnect,
+}: {
+  connected: boolean;
+  state: PhoneState;
+  now: Date;
+  onDisconnect: (id: string) => void;
+}) {
   if (!connected) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-4 text-center">
@@ -294,6 +321,7 @@ function PhoneStatus({ connected, state, now }: { connected: boolean; state: Pho
         <span className="h-3 w-3 animate-pulse rounded-full bg-amber-500" aria-hidden />
         <p className="font-semibold">Telefon conectat</p>
         <p className="text-sm text-stone-500">Așteptăm primele date…</p>
+        <DeviceList devices={state.devices} now={now} onDisconnect={onDisconnect} />
       </div>
     );
   }
@@ -321,6 +349,41 @@ function PhoneStatus({ connected, state, now }: { connected: boolean; state: Pho
           permisiunile.
         </p>
       )}
+      <DeviceList devices={state.devices} now={now} onDisconnect={onDisconnect} />
     </div>
+  );
+}
+
+function DeviceList({
+  devices,
+  now,
+  onDisconnect,
+}: {
+  devices: DeviceRow[];
+  now: Date;
+  onDisconnect: (id: string) => void;
+}) {
+  return (
+    <ul className="mt-auto w-full space-y-2 border-t border-stone-200/70 pt-3 text-left">
+      {devices.map((d) => (
+        <li key={d.id} className="flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0">
+            <span className="block truncate font-medium">📱 {d.device_name || "Telefon"}</span>
+            <span className="text-xs text-stone-500">văzut {formatAgo(d.last_seen, now)}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Deconectezi ${d.device_name || "telefonul"}? Nu mai trimite date până îl conectezi din nou.`)) {
+                onDisconnect(d.id);
+              }
+            }}
+            className="shrink-0 rounded-full border border-stone-200 px-3 py-1 text-xs font-medium text-stone-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+          >
+            Deconectează
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

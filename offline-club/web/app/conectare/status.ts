@@ -7,6 +7,13 @@ export interface PairingCodeRow {
   created_at: string;
 }
 
+export interface DeviceRow {
+  id: string;
+  device_name: string | null;
+  created_at: string;
+  last_seen: string | null;
+}
+
 export interface HourRow {
   /** Local day on the phone, YYYY-MM-DD. */
   day: string;
@@ -17,16 +24,21 @@ export interface HourRow {
 /** After this many hours without new data the page warns that the phone stopped sending. */
 export const STALE_AFTER_HOURS = 3;
 
-/** The newest code that hasn't expired yet, or null. */
+/** The newest code that is unused and hasn't expired yet, or null. Codes are single use. */
 export function activeCode(codes: PairingCodeRow[], now: Date): PairingCodeRow | null {
-  const valid = codes.filter((c) => new Date(c.expires_at).getTime() > now.getTime());
+  const valid = codes.filter((c) => c.used_at === null && new Date(c.expires_at).getTime() > now.getTime());
   valid.sort((a, b) => b.created_at.localeCompare(a.created_at));
   return valid[0] ?? null;
 }
 
-/** True once the Android app has used any of the user's codes. */
-export function isPhoneConnected(codes: PairingCodeRow[]): boolean {
-  return codes.some((c) => c.used_at !== null);
+/** "acum 5 min", "acum 3 h", "acum 2 zile", or "niciodată". */
+export function formatAgo(iso: string | null, now: Date): string {
+  if (!iso) return "niciodată";
+  const min = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000));
+  if (min < 1) return "chiar acum";
+  if (min < 60) return `acum ${min} min`;
+  if (min < 48 * 60) return `acum ${Math.floor(min / 60)} h`;
+  return `acum ${Math.floor(min / 1440)} zile`;
 }
 
 /** Local date as YYYY-MM-DD (the format the phone uses for `day`). */
