@@ -1,4 +1,5 @@
 "use client";
+import { SparkleIcon } from "@/app/_ui/icons";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -101,7 +102,7 @@ export function OnboardingForm() {
     return (
       <Card className="oc-pop relative mx-auto flex max-w-lg flex-col gap-6 overflow-hidden p-8 text-center">
         <span className="text-6xl" aria-hidden>
-          🎉
+          <SparkleIcon />
         </span>
         <div className="flex flex-col gap-2">
           <h1 className="text-3xl font-bold tracking-tight">Profilul tău e gata</h1>

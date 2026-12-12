@@ -42,11 +42,13 @@ export function CardTitle({ id, children, aside }: { id?: string; children: Reac
   );
 }
 
-/** The OutThere logo: the hamster peeking over the wordmark. Sits on the cream ground it was drawn on. */
+/** The OutThere logo: the hamster peeking over the wordmark. The word is live text, so it takes the colour of its background. */
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
+  const lg = size === "lg";
   return (
-    <Link href={href} className="flex shrink-0 items-center">
-      <Image src="/brand/logo.png" alt="OutThere" width={640} height={307} priority className={size === "lg" ? "h-16 w-auto" : "h-11 w-auto"} />
+    <Link href={href} aria-label="OutThere" className="flex shrink-0 flex-col items-center leading-none">
+      <Image src="/brand/hamster-peek.png" alt="" width={485} height={297} priority className={lg ? "relative z-10 -mb-2.5 h-10 w-auto" : "relative z-10 -mb-2 h-7 w-auto"} />
+      <span className={`font-[family-name:var(--font-display)] font-bold tracking-tight ${lg ? "text-4xl" : "text-2xl"}`}>OutThere</span>
     </Link>
   );
 }

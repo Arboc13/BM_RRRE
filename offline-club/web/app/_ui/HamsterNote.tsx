@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
+import { CloseIcon } from "@/app/_ui/icons";
 
 /** The waving hamster telling the user something new. Inline banner by default, or a toast in the bottom corner. */
 export function HamsterNote({ title, children, toast = false }: { title: string; children?: ReactNode; toast?: boolean }) {
@@ -23,7 +24,7 @@ export function HamsterNote({ title, children, toast = false }: { title: string;
             aria-label="Închide"
             className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
           >
-            ✕
+            <CloseIcon />
           </button>
         </div>
         {children && <div className="mt-1 text-sm text-stone-600">{children}</div>}

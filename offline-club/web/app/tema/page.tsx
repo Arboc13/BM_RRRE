@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { CloseIcon } from "@/app/_ui/icons";
 import "../_ui/motion.css";
 import { HamsterNote } from "../_ui/HamsterNote";
 import { SiteHeader } from "../_ui/SiteHeader";
@@ -58,7 +59,7 @@ function FeedCard() {
             aria-label="Sari peste"
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-white text-xl font-bold"
           >
-            ✕
+            <CloseIcon />
           </button>
           <button type="button" className={`${primaryButton} sm:w-auto sm:px-10`}>Mă înscriu</button>
         </div>

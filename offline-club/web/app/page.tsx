@@ -1,3 +1,4 @@
+import { DiceIcon, GamepadIcon, PeopleIcon, PhoneIcon } from "@/app/_ui/icons";
 import "./_ui/motion.css";
 import { HomeActions, HomeTopLink } from "./_ui/HomeActions";
 import { Backdrop, Card, Logo } from "./_ui/ui";
@@ -17,17 +18,17 @@ const SAMPLE_HOURS = [
 
 const STEPS = [
   {
-    icon: "📱",
+    icon: <PhoneIcon />,
     title: "Telefonul îți spune când",
     body: "O aplicație mică de Android vede doar pe ce categorii de aplicații stai și la ce ore. Fără conținut, fără mesaje.",
   },
   {
-    icon: "🎲",
+    icon: <DiceIcon />,
     title: "Primești 5 activități pe zi",
     body: "Exact la orele în care de obicei dai scroll: board games, șah, film, sport, cu oameni din apropiere.",
   },
   {
-    icon: "🤝",
+    icon: <PeopleIcon />,
     title: "Te vezi cu oameni reali",
     body: "Activitatea se confirmă când se adună minimul. Vă întâlniți, confirmați cu un cod și vezi timpul câștigat.",
   },
@@ -105,7 +106,7 @@ function HabitToActivity() {
     >
       <Card className="oc-fade-up" style={{ animationDelay: "120ms" }}>
         <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">De obicei, pe telefon</p>
-        <p className="mt-1 font-semibold">🎮 Jocuri · luni–joi</p>
+        <p className="mt-1 font-semibold"><GamepadIcon /> Jocuri · luni–joi</p>
         <div className="mt-4 flex h-28 items-end gap-1.5" aria-hidden>
           {SAMPLE_HOURS.map(({ h, m }, i) => {
             const hot = h >= 18 && h < 20;
@@ -134,7 +135,7 @@ function HabitToActivity() {
         style={{ animationDelay: "900ms" }}
       >
         <span aria-hidden className="absolute -right-3 -top-4 text-7xl opacity-20">
-          🎲
+          <DiceIcon />
         </span>
         <p className="text-xs font-semibold uppercase tracking-wide text-white/70">Propunerea de azi</p>
         <p className="mt-1 text-xl font-bold">Seară de board games</p>
