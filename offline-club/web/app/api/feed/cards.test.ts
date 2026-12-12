@@ -178,6 +178,8 @@ describe('selectPicks / buildCards', () => {
     for (const key of ['usage', 'dailyMinutes', 'baseline', '"lat"', '"lng"', 'trustScore', 'trust_score', TIKTOK]) {
       expect(json).not.toContain(key);
     }
+    // The exact score components would give away trust (I), distance (D) and screen-time-derived values.
+    expect(json).not.toContain('components');
   });
 });
 

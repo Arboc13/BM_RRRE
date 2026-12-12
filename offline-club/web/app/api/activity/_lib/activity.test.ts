@@ -91,8 +91,13 @@ describe("parseCreateActivity", () => {
 });
 
 describe("parseIsoDate / chatClosesAt", () => {
-  it("needs date and time", () => {
-    expect(parseIsoDate("2026-12-17T19:00")).toBeInstanceOf(Date);
+  it("needs date, time and an explicit offset", () => {
+    expect(parseIsoDate("2026-12-17T19:00")).toBeNull();
+    expect(parseIsoDate("2026-12-17T19:00:00")).toBeNull();
+    expect(parseIsoDate("2026-12-17T17:00:00Z")?.toISOString()).toBe("2026-12-17T17:00:00.000Z");
+    expect(parseIsoDate("2026-12-17T17:00:00.000Z")?.toISOString()).toBe("2026-12-17T17:00:00.000Z");
+    expect(parseIsoDate("2026-12-17T19:00+02:00")?.toISOString()).toBe("2026-12-17T17:00:00.000Z");
+    expect(parseIsoDate("2026-12-17T19:00:00+02:00")?.toISOString()).toBe("2026-12-17T17:00:00.000Z");
     expect(parseIsoDate("2026-13-45T99:00")).toBeNull();
     expect(parseIsoDate(123)).toBeNull();
   });
