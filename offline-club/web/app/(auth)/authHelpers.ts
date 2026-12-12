@@ -36,9 +36,6 @@ export function authErrorMessage(error: { message?: string; code?: string; statu
   if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit" || error.status === 429) {
     return "Prea multe încercări. Așteaptă puțin și încearcă din nou.";
   }
-  if (msg.includes("provider is not enabled") || code === "provider_disabled") {
-    return "Autentificarea cu Google nu e activată încă.";
-  }
   if (msg.includes("failed to fetch") || msg.includes("network")) {
     return "Nu ne putem conecta la server. Verifică internetul.";
   }
