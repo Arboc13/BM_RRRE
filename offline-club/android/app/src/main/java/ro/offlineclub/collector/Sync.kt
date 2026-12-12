@@ -48,9 +48,16 @@ object Sync {
         } catch (e: SupabaseApi.RevokedTokenException) {
             // Disconnected from the site: forget the token so the app asks for a new code.
             prefs.token = null
+            cancel(context)
             fail(prefs, e.message ?: "Telefonul a fost deconectat.", retry = false)
         } catch (e: IOException) {
             fail(prefs, "Fără conexiune la server: ${e.message}", retry = true)
+        } catch (_: SecurityException) {
+            // Usage access was turned off while reading.
+            fail(prefs, "Lipsește accesul la datele de utilizare.", retry = false)
+        } catch (e: Exception) {
+            // Anything else (a bad server answer, ...) must not crash the app when run from the screen.
+            fail(prefs, "Trimiterea nu a reușit: ${e.message ?: e.javaClass.simpleName}", retry = true)
         }
     }
 
