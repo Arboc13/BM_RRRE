@@ -13,6 +13,7 @@ Apply in filename order:
 | `migrations/20261212000003_rls.sql` | RLS on every table, helper functions, `public_profiles` view |
 | `migrations/20261212000004_rpc.sql` | `create_pairing_code`, `submit_screen_time`, `mark_face_verified`, `my_confirm_code`, `confirm_activity_code` |
 | `migrations/20261212000005_table_grants.sql` | Explicit table privileges for `authenticated` and `service_role` (new Supabase projects don't grant them by default); RLS still decides row access |
+| `migrations/20261212000006_device_tokens.sql` | Phone pairing with device tokens: `pair_device`, `ingest_usage`, `unpair_device`, `device_tokens`; codes valid 10 minutes, max 5 wrong codes per IP per 15 minutes; drops `submit_screen_time` |
 
 Schema changes after merge = **new** migration files only. Never edit a migration that has already been applied.
 
@@ -33,7 +34,7 @@ supabase db push
 
 - **Other users' profiles:** read `public_profiles` (age, gender, city, social style, `face_verified`, `trust_level`). The `profiles` table only returns your own row. Exact location, birth date, trust score and screen-time data are never exposed to other users.
 - **Screen time** is readable only by its owner. Scoring and the feed (`daily_suggestions` writes) run server-side with the service role key. Never ship that key to the browser or the APK.
-- **Android:** the user calls `create_pairing_code()` on the web, types the 6-char code into the app, and the app calls `submit_screen_time(p_code, p_rows)` with the anon key. Codes are valid for 7 days. Only the top 10 apps per payload are stored.
+- **Android:** the user calls `create_pairing_code()` on the web (valid 10 minutes, single use) and types the code into the app. The app calls `pair_device(p_code, p_device_name)` with the anon key and keeps the returned device token; only its sha256 is stored. Hourly uploads go through `ingest_usage(p_token, p_rows)`; `unpair_device(p_token, p_delete_data)` disconnects. Only the top 10 apps per payload are stored. The site lists phones from `device_tokens` and disconnects one with a plain `delete`.
 - **Face check:** after face-api.js succeeds in the browser call `mark_face_verified()`. No selfie, photo or face descriptor is ever stored.
 - **Activity codes:** `activity_participants.confirm_code` is hidden by column privileges, so select explicit columns from that table (`select=*` fails). Use `my_confirm_code(activity_id)` to show your code and `confirm_activity_code(activity_id, code)` to enter someone else's. The activity becomes `verified` once two participants have confirmed.
 - **Protected columns:** users can't set their own `trust_score`, `face_verified_at`, `suspended` or `baseline_daily_minutes`; a trigger resets them. Write them with the service role.
