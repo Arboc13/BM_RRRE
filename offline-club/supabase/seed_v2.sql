@@ -18,10 +18,12 @@
 -- Place ids:     0c270000-0000-4000-8000-0000000000NN  (NN = 01..17)
 -- Activity ids:  md5('oc27:' || local_date || ':' || slot_key)::uuid
 
-begin;
+do $seed$
+begin
 
--- Scratch tables live in the non-exposed "private" schema and are dropped at the
--- end (temp tables did not survive the Supabase SQL Editor).
+-- The whole seed is ONE statement (a DO block), so it runs atomically however
+-- the SQL Editor sends it. Scratch tables live in the non-exposed "private"
+-- schema and are dropped at the start and the end.
 drop table if exists private._oc27_slots, private._oc27_habits, private._oc27_hobby_map;
 
 -- ---------------------------------------------------------------------------
@@ -240,7 +242,7 @@ on conflict (id) do update set
 --    Ana (01, the main demo login), George (14, not verified) and Alex (15,
 --    Turda) are left out.
 -- ---------------------------------------------------------------------------
-do $$
+-- (nested block)
 declare
   v_act    record;
   v_people uuid[];
@@ -303,8 +305,8 @@ begin
      and a.status = 'open'
      and a.starts_at > now()
      and (select count(*) from public.activity_participants ap where ap.activity_id = a.id) >= a.min_participants;
-end
-$$;
+end;
+
 
 -- ---------------------------------------------------------------------------
 -- 5. Habits per user, for the suggestion reasons and the O component:
@@ -405,7 +407,7 @@ insert into private._oc27_hobby_map values
 --    for F), ending by profiles.max_activity_hour. If a day runs short (e.g.
 --    today in the evening), the next day's activities fill the gap.
 -- ---------------------------------------------------------------------------
-do $$
+-- (nested block)
 declare
   v_today       date := (now() at time zone 'Europe/Bucharest')::date;
   v_day         date;
@@ -555,9 +557,10 @@ begin
         from final f;
     end loop;
   end loop;
-end
-$$;
+end;
+
 
 drop table if exists private._oc27_slots, private._oc27_habits, private._oc27_hobby_map;
 
-commit;
+end
+$seed$;
