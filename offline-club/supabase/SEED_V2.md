@@ -6,7 +6,7 @@ It works with or without the old demo personas from `seed.sql`. If they exist, s
 
 ## How to run
 
-Needs every migration first, including `20261212000008_activities_v2.sql`.
+Needs every migration first, including `20261212000023_suggestions_fixes.sql` (the seed calls `private.build_suggestions` from it).
 
 1. Supabase Dashboard → **SQL Editor** → New query.
 2. Paste the whole of `seed_v2.sql` → **Run**.
@@ -20,7 +20,7 @@ Safe to run as often as you like. Each run:
 - **Places:** upserted by fixed id (`0c270000-0000-4000-8000-0000000000NN`, NN = 01–17).
 - **Activities:** adds the slots for today (only those more than 3 h away) and the next 6 days. Ids are `md5('oc27:<local date>:<slot key>')::uuid`, so a slot already created is never duplicated. Only its title, template, category, place and duration are refreshed. Past activities stay as history.
 - **Persona participants:** added only to seeded activities that start in more than 3 h and have nobody yet. An activity that someone already joined is left alone.
-- **Suggestions:** for **every profile**, the rows for today + the next 6 days are deleted and rebuilt. Accounts created after the run have no suggestions until you run it again.
+- **Suggestions:** for **every profile**, ranks 1–5 from today on are deleted and today is rebuilt with `private.build_suggestions` (the same code the feed runs through `ensure_my_suggestions()`). Ranks 6–7 (the challenge bonus) are kept. Other days, and accounts created later, are filled when the feed opens.
 
 All dates are Europe/Bucharest. The feed asks for the browser's local date.
 
@@ -79,16 +79,9 @@ Personas 02–13, 16 and 17 (not Ana, the main login; not George, who isn't veri
 - Group: 0–3 people, always with at least one free seat.
 - An activity that reaches its minimum becomes `confirmed`.
 
-### Suggestions: 5 a day for 7 days, for every profile
+### Suggestions: 5 for today, for every profile
 
-Same formula as `docs/algoritm.md`: `0.40·O + 0.20·H + 0.15·D + 0.15·S + 0.10·M`.
-
-- **O (habit):** from the profile's `screen_time_hourly` (last 14 days, best 2-hour window per category, at least 30 min/day). Without phone data, from `onboarding_answers`. Without either, 0.5 for everything.
-- **H (hobby):** `user_hobbies` against the activity type.
-- **D (distance):** to the place, from the profile's location. Without a location, from the city center.
-- **S (social style)** and **M (one person missing)**, as in the doc.
-
-Format mix: introvert 3 one_on_one + 2 group, middle 2 + 3, extrovert 1 + 4. A user only gets activities they can see and join: women only for `gender = 'F'`, a free seat, more than 3 h away (or already confirmed), and ending by `profiles.max_activity_hour`. When a day runs short (today, late in the evening), the next day's activities fill the gap.
+Built by `private.build_suggestions` (migration `20261212000023_suggestions_fixes.sql`), which mirrors `web/lib/scoring/activity.ts`: score `0.40·O + 0.20·H + 0.15·D + 0.15·S + 0.10·M`, the 1 la 1 / group split by social style, and the hide rules of `activityHiddenReason` (women only, full, > 5 km, same gender, groups > 4 for introverts, blocked participants). See the migration header for the details. Personas who live more than 5 km from every place get fewer than 5.
 
 `reason` looks like `{"habit":"games","habit_minutes":75,"from_hour":18,"to_hour":20,"km":0.8,"note":"…"}`:
 
