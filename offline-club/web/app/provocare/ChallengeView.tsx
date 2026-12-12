@@ -1,0 +1,471 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { formatStart, type Suggestion } from "@/lib/activities";
+import { formatWindow, HABIT_CATEGORY_LABELS } from "@/lib/habits";
+import {
+  CHALLENGE_BONUS_COUNT,
+  CHALLENGE_TOLERANCE_MINUTES,
+  ChallengeError,
+  challengeTrigger,
+  challengeWindow,
+  countdown,
+  countdownAnnouncement,
+  dayLabel,
+  finishChallenge,
+  formatCountdown,
+  formatUntil,
+  loadBonusSuggestions,
+  loadChallengeContext,
+  loadLatestChallenge,
+  offerChallenge,
+  respondChallenge,
+  simulateChallengeSuccess,
+  type Challenge,
+  type ChallengeContext,
+} from "@/lib/challenge";
+import { useNow } from "@/lib/challenge/useNow";
+import { useReducedMotion } from "@/lib/challenge/useReducedMotion";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { Card, CardTitle, Confetti, PageTitle } from "@/app/_ui/ui";
+import { alertError, alertInfo, primaryButton, secondaryButton } from "@/app/_ui/styles";
+import BonusBadge from "@/app/feed/BonusBadge";
+import ChallengeDialog from "./ChallengeDialog";
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; context: ChallengeContext };
+
+const LOAD_ERROR = "Nu am putut încărca provocarea. Verifică internetul și încearcă din nou.";
+const demoBadge = "rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Why the challenge would appear now, in words. */
+function triggerText(context: ChallengeContext, now: Date): string {
+  const trigger = challengeTrigger({ now, ...context });
+  if (trigger === "after_max_hour") {
+    return `E trecut de ora ta maximă (${pad(context.maxActivityHour % 24)}:00). E momentul perfect să lași telefonul până dimineață.`;
+  }
+  const w = challengeWindow({ now, ...context });
+  if (trigger === "no_activity" && w.habit) {
+    return `De obicei acum stai pe ${HABIT_CATEGORY_LABELS[w.habit.category].toLowerCase()} (${formatWindow(w.habit)}) și azi nu avem nicio activitate potrivită în intervalul ăsta.`;
+  }
+  return "Provocarea apare când stai pe telefon după ora ta maximă sau când în intervalul tău problematic nu avem nicio activitate pentru tine. Pentru demo o poți porni oricând.";
+}
+
+export default function ChallengeView() {
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [bonus, setBonus] = useState<Suggestion[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const section = useRef<HTMLDivElement | null>(null);
+  const finishedFor = useRef<string | null>(null);
+  const [focusResult, setFocusResult] = useState(false);
+
+  const running = challenge?.status === "accepted";
+  const now = useNow(running || challenge?.status === "offered");
+
+  const showBonus = useCallback(async (c: Challenge) => {
+    if (c.status !== "succeeded") return;
+    const list = await loadBonusSuggestions(getSupabaseBrowserClient(), c.bonus_day).catch(() => []);
+    setBonus(list);
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    const [context, latest] = await Promise.all([loadChallengeContext(supabase), loadLatestChallenge(supabase)]);
+    setChallenge(latest);
+    setLoad({ status: "ready", context });
+    if (latest) await showBonus(latest);
+  }, [showBonus]);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+    Promise.all([loadChallengeContext(supabase), loadLatestChallenge(supabase)])
+      .then(([context, latest]) => {
+        if (!active) return;
+        setChallenge(latest);
+        setLoad({ status: "ready", context });
+        if (latest) void showBonus(latest);
+      })
+      .catch(() => {
+        if (active) setLoad({ status: "error" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [showBonus]);
+
+  const act = useCallback(
+    async (label: string, run: () => Promise<Challenge>, after?: (c: Challenge) => void) => {
+      setBusy(label);
+      setError(null);
+      setNotice(null);
+      try {
+        const c = await run();
+        setChallenge(c);
+        await showBonus(c);
+        setFocusResult(true);
+        after?.(c);
+      } catch (err) {
+        setError(err instanceof ChallengeError ? err.message : "Nu am reușit. Încearcă din nou.");
+      } finally {
+        setBusy(null);
+      }
+    },
+    [showBonus],
+  );
+
+  const ended = running && challenge ? countdown(new Date(challenge.window_end), now).done : false;
+
+  // At the end of the window, check the phone use once.
+  useEffect(() => {
+    if (!ended || !challenge || finishedFor.current === challenge.id) return;
+    finishedFor.current = challenge.id;
+    void act("finish", () => finishChallenge(getSupabaseBrowserClient(), challenge.id));
+  }, [ended, challenge, act]);
+
+  if (load.status === "loading") {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageTitle eyebrow="Provocare" title="Fără telefon" />
+        <div aria-busy="true" className="h-64 animate-pulse rounded-3xl bg-white/70 motion-reduce:animate-none" />
+        <span className="sr-only" role="status">
+          Se încarcă provocarea…
+        </span>
+      </div>
+    );
+  }
+
+  if (load.status === "error") {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageTitle eyebrow="Provocare" title="Fără telefon" />
+        <Card className="max-w-xl">
+          <p role="alert" className={alertError}>
+            {LOAD_ERROR}
+          </p>
+          <button
+            type="button"
+            className={`${secondaryButton} mt-4 sm:w-auto`}
+            onClick={() => {
+              setLoad({ status: "loading" });
+              loadAll().catch(() => setLoad({ status: "error" }));
+            }}
+          >
+            Încearcă din nou
+          </button>
+        </Card>
+      </div>
+    );
+  }
+
+  const { context } = load;
+  const supabase = getSupabaseBrowserClient();
+
+  const offer = () => {
+    const at = new Date();
+    const w = challengeWindow({ now: at, ...context });
+    void act("offer", () => offerChallenge(supabase, w.kind === "window" ? w.endsAt : undefined));
+  };
+
+  const dialogOpen = challenge?.status === "offered" && new Date(challenge.window_end) > now;
+  const status = challenge?.status ?? null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle eyebrow="Provocare" title="Fără telefon">
+        Lași telefonul deoparte până la sfârșitul intervalului (sau până dimineață) și primești mâine {CHALLENGE_BONUS_COUNT}{" "}
+        activități în plus. E opțională: o accepți doar dacă vrei.
+      </PageTitle>
+
+      <div aria-live="polite" className="sr-only">
+        {notice}
+      </div>
+
+      {error && (
+        <p role="alert" className={`${alertError} max-w-2xl`}>
+          {error}
+        </p>
+      )}
+
+      <div ref={section} tabIndex={-1} className="outline-none">
+        {running && challenge ? (
+          <Running
+            challenge={challenge}
+            now={now}
+            busy={busy}
+            onCheck={() => void act("check", () => finishChallenge(supabase, challenge.id), (c) => {
+              if (c.status === "accepted") {
+                setNotice(`Până acum: ${c.used_minutes ?? 0} min pe telefon. Ține-o tot așa!`);
+              }
+            })}
+            onSimulate={() => void act("simulate", () => simulateChallengeSuccess(supabase, challenge.id))}
+          />
+        ) : status === "succeeded" && challenge ? (
+          <Success
+            challenge={challenge}
+            bonus={bonus}
+            reducedMotion={reducedMotion}
+            headingRef={heading}
+            focus={focusResult}
+            now={now}
+            onAgain={offer}
+            busy={busy}
+          />
+        ) : status === "failed" && challenge ? (
+          <Failed challenge={challenge} headingRef={heading} focus={focusResult} onAgain={offer} busy={busy} />
+        ) : (
+          <Start
+            text={triggerText(context, now)}
+            declined={status === "declined"}
+            busy={busy}
+            onOffer={offer}
+          />
+        )}
+      </div>
+
+      {dialogOpen && challenge && (
+        <ChallengeDialog
+          until={formatUntil(new Date(challenge.window_end), now)}
+          busy={busy}
+          returnFocus={section}
+          onAccept={() => void act("accept", () => respondChallenge(supabase, challenge.id, true), () =>
+            setNotice("Provocare acceptată. Numărătoarea a început."),
+          )}
+          onDecline={() => void act("decline", () => respondChallenge(supabase, challenge.id, false))}
+        />
+      )}
+
+      <p className="text-sm text-stone-500">
+        <Link href="/feed" className="font-medium text-green-800 underline-offset-2 hover:underline">
+          ← Înapoi la activitățile de azi
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+function Start({
+  text,
+  declined,
+  busy,
+  onOffer,
+}: {
+  text: string;
+  declined: boolean;
+  busy: string | null;
+  onOffer: () => void;
+}) {
+  return (
+    <Card className="relative max-w-2xl overflow-hidden" labelledBy="challenge-start">
+      <span aria-hidden className="oc-bob absolute right-4 top-4 text-5xl">
+        📵
+      </span>
+      <div className="flex flex-col gap-4 pr-14">
+        <h2 id="challenge-start" className="text-xl font-bold tracking-tight">
+          Cum funcționează
+        </h2>
+        {declined && <p className={alertInfo}>Nicio problemă, provocarea e opțională. O poți accepta data viitoare.</p>}
+        <p className="text-stone-700">{text}</p>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-stone-600">
+          <li>Primești pe telefon întrebarea „Accepți provocarea?”.</li>
+          <li>Dacă accepți, nu folosești telefonul până la sfârșitul intervalului sau până mâine la 07:00.</li>
+          <li>
+            Verificăm minutele din aplicație, cu o toleranță de {CHALLENGE_TOLERANCE_MINUTES} minute pentru o alarmă sau un mesaj
+            urgent.
+          </li>
+          <li>Dacă reușești, mâine primești 7 activități în loc de 5.</li>
+        </ol>
+        <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
+          <p className="flex items-center gap-2 text-sm font-semibold text-stone-800">
+            <span className={demoBadge}>Demo</span> Pe telefon apare singură. Aici o pornești tu:
+          </p>
+          <button
+            type="button"
+            onClick={onOffer}
+            disabled={busy !== null}
+            className={`${primaryButton} sm:w-auto`}
+          >
+            {busy === "offer" ? "Pregătim provocarea…" : "Simulează provocarea"}
+          </button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Running({
+  challenge,
+  now,
+  busy,
+  onCheck,
+  onSimulate,
+}: {
+  challenge: Challenge;
+  now: Date;
+  busy: string | null;
+  onCheck: () => void;
+  onSimulate: () => void;
+}) {
+  const end = new Date(challenge.window_end);
+  const left = countdown(end, now);
+  const start = new Date(challenge.window_start).getTime();
+  const pct = Math.min(100, Math.max(0, ((now.getTime() - start) / Math.max(1, end.getTime() - start)) * 100));
+  return (
+    <Card className="max-w-2xl" labelledBy="challenge-running">
+      <CardTitle id="challenge-running">Provocare în desfășurare</CardTitle>
+      <p className="text-stone-700">
+        Nu folosi telefonul până la <b>{formatUntil(end, now)}</b>. Ai voie {CHALLENGE_TOLERANCE_MINUTES} minute pentru ceva
+        urgent.
+      </p>
+      <p
+        role="timer"
+        aria-label="Timp rămas"
+        className="mt-5 text-center font-mono text-6xl font-bold tabular-nums tracking-tight text-stone-900 sm:text-7xl"
+      >
+        {formatCountdown(left)}
+      </p>
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {countdownAnnouncement(left)}
+      </p>
+      <div className="mt-5 h-2 overflow-hidden rounded-full bg-stone-200/70" aria-hidden>
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-green-600 to-emerald-400 transition-all duration-1000"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {challenge.used_minutes != null && (
+        <p className="mt-3 text-sm text-stone-500">Ultima verificare: {challenge.used_minutes} min pe telefon.</p>
+      )}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <button type="button" onClick={onCheck} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
+          {busy === "check" || busy === "finish" ? "Verificăm…" : "Verifică acum"}
+        </button>
+        <div className="flex flex-col gap-1 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-3 sm:ml-auto">
+          <span className={`${demoBadge} self-start`}>Demo</span>
+          <button type="button" onClick={onSimulate} disabled={busy !== null} className={`${primaryButton} sm:w-auto`}>
+            {busy === "simulate" ? "Simulăm…" : "Simulează reușita"}
+          </button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Success({
+  challenge,
+  bonus,
+  reducedMotion,
+  headingRef,
+  focus,
+  now,
+  onAgain,
+  busy,
+}: {
+  challenge: Challenge;
+  bonus: Suggestion[];
+  reducedMotion: boolean;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  focus: boolean;
+  now: Date;
+  onAgain: () => void;
+  busy: string | null;
+}) {
+  useEffect(() => {
+    if (focus) headingRef.current?.focus();
+  }, [headingRef, focus]);
+  const when = dayLabel(challenge.bonus_day, now);
+  return (
+    <Card className="relative max-w-2xl overflow-visible" labelledBy="challenge-success">
+      {!reducedMotion && <Confetti pieces={36} />}
+      <div className="oc-pop flex flex-col gap-4 text-center">
+        <span aria-hidden className="text-6xl">
+          🏆
+        </span>
+        <h2 id="challenge-success" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
+          Ai reușit provocarea!
+        </h2>
+        <p className="text-stone-700">
+          {challenge.bonus_count > 0
+            ? `${when.charAt(0).toUpperCase()}${when.slice(1)} ai 7 activități în loc de 5. Le găsești în feed, marcate cu „+2 bonus”.`
+            : `Bravo! Doar că ${when} nu mai erau activități libere, așa că nu am putut adăuga bonusul de data asta.`}
+          {challenge.simulated && " (Reușită simulată pentru demo.)"}
+        </p>
+      </div>
+      {bonus.length > 0 && (
+        <ul className="mt-5 flex flex-col gap-2">
+          {bonus.map((s) => (
+            <li key={s.card.id}>
+              <Link
+                href={`/activity/${s.card.id}`}
+                className="oc-lift flex items-center justify-between gap-3 rounded-xl border border-stone-200/80 bg-white/70 px-4 py-3 text-left hover:bg-white"
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs tabular-nums text-stone-500">{formatStart(s.card.starts_at)}</span>
+                  <span className="block truncate font-medium text-stone-900">{s.card.title}</span>
+                </span>
+                <BonusBadge />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <Link href="/feed" className={`${primaryButton} sm:w-auto`}>
+          Înapoi la feed
+        </Link>
+        <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
+          Simulează o nouă provocare
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function Failed({
+  challenge,
+  headingRef,
+  focus,
+  onAgain,
+  busy,
+}: {
+  challenge: Challenge;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  focus: boolean;
+  onAgain: () => void;
+  busy: string | null;
+}) {
+  useEffect(() => {
+    if (focus) headingRef.current?.focus();
+  }, [headingRef, focus]);
+  return (
+    <Card className="max-w-2xl" labelledBy="challenge-failed">
+      <div className="oc-fade-up flex flex-col gap-4 text-center">
+        <span aria-hidden className="text-6xl">
+          🌧️
+        </span>
+        <h2 id="challenge-failed" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
+          De data asta n-a mers
+        </h2>
+        <p className="text-stone-700">
+          Telefonul a fost folosit {challenge.used_minutes ?? 0} minute în interval (toleranța e de {CHALLENGE_TOLERANCE_MINUTES}).
+          Nu-i nimic: activitățile tale de mâine rămân, iar provocarea revine.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <Link href="/feed" className={`${primaryButton} sm:w-auto`}>
+            Înapoi la feed
+          </Link>
+          <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
+            Încearcă din nou
+          </button>
+        </div>
+      </div>
+    </Card>
+  );
+}

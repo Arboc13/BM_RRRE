@@ -13,6 +13,9 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Card, CardTitle, PageTitle } from "@/app/_ui/ui";
 import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
+import { isBonusSuggestion } from "@/lib/challenge";
+import BonusBadge from "./BonusBadge";
+import ChallengeBanner from "./ChallengeBanner";
 import SuggestionCard from "./SuggestionCard";
 import { STATUS_BADGE, clampIndex, insteadOfText, optimisticJoin, slideAnnouncement, statusLabel } from "./present";
 
@@ -254,6 +257,7 @@ export default function FeedView() {
         </div>
 
         <aside className="flex flex-col gap-4">
+          <ChallengeBanner />
           <Card labelledBy="feed-day-list">
             <CardTitle id="feed-day-list" aside={<span className="text-xs text-stone-400">{count} azi</span>}>
               Ziua ta
@@ -283,7 +287,10 @@ export default function FeedView() {
                           </span>
                         )}
                       </span>
-                      <span className="line-clamp-1 text-sm font-medium text-stone-900">{s.card.title}</span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="line-clamp-1 text-sm font-medium text-stone-900">{s.card.title}</span>
+                        {isBonusSuggestion(s) && <BonusBadge />}
+                      </span>
                       {instead && <span className="line-clamp-1 text-xs text-stone-500">{instead}</span>}
                     </button>
                   </li>
@@ -331,6 +338,7 @@ function EmptyState() {
               Completează profilul: orașul, hobby-urile și cât de social ești.
             </li>
           </ol>
+          <ChallengeBanner />
           <p className="text-sm text-stone-500">Dacă le-ai făcut deja, revino puțin mai târziu: sugestiile de azi sunt pe drum.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/conectare" className={`${primaryButton} sm:w-auto`}>
