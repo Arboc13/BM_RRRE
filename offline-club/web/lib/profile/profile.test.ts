@@ -61,13 +61,13 @@ describe("trustWithoutFace", () => {
     expect(t.score).toBe(15 + 6 + 10);
     expect(t.level).toBe("verified");
     expect(t.nextLevel).toBe("trusted");
-    expect(t.pointsToNext).toBe(60 - 31);
+    expect(t.pointsToNext).toBe(35 - 31);
   });
 
   it("reaches at most 60 without face verification", () => {
     const t = trustWithoutFace({ verifiedActivitiesCount: 50, positiveImpressionsCount: 50, accountAgeDays: 400 });
     expect(t.score).toBe(MAX_SCORE_WITHOUT_FACE);
-    expect(t.level).toBe("trusted");
+    expect(t.level).toBe("core");
     expect(t.items.some((i) => i.key === "faceVerified")).toBe(false);
   });
 
@@ -76,6 +76,12 @@ describe("trustWithoutFace", () => {
     expect(t.score).toBe(20 - 15 - 5);
     expect(t.items.find((i) => i.key === "lateWithdrawals")?.points).toBe(-5);
     expect(trustWithoutFace({ noShowCount: 3 }).score).toBe(0);
+  });
+
+  it("subtracts confirmed reports (-25), like private.compute_trust", () => {
+    const t = trustWithoutFace({ verifiedActivitiesCount: 6, positiveImpressionsCount: 7, confirmedReportsCount: 1 });
+    expect(t.score).toBe(30 + 20 - 25);
+    expect(t.items.find((i) => i.key === "confirmedReports")?.points).toBe(-25);
   });
 });
 

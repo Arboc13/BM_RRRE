@@ -161,7 +161,11 @@ describe('computeTrustScoreV2 (database rules, no face check)', () => {
     ).toBe(0);
     // 30 + 20 + 10 - 5 = 55: the maximum without a face check is 60.
     const r = computeTrustScoreV2({ verifiedActivitiesCount: 9, positiveImpressionsCount: 9, accountAgeDays: 40, lateWithdrawalsCount: 1 });
-    expect(r).toEqual({ score: 55, level: 'verified', suspended: false });
+    expect(r).toEqual({ score: 55, level: 'core', suspended: false });
+  });
+
+  it('ignores ID verification (no column in the database yet)', () => {
+    expect(computeTrustScoreV2({ idVerified: true, positiveImpressionsCount: 1 }).score).toBe(3);
   });
 
   it('still suspends at 2 confirmed reports', () => {

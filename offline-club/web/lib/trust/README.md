@@ -7,7 +7,7 @@ Pure TypeScript trust score, levels, badges and impression tags. No DB imports: 
 | Rule | Points | Database (V2) |
 | --- | --- | --- |
 | Face verification (`faceVerified`) | +30 | not counted (no face check in v2) |
-| Each verified activity (`verifiedActivitiesCount`) | +5, max +30 | yes |
+| Each verified activity you confirmed with a code and were not a no-show at (`verifiedActivitiesCount`) | +5, max +30 | yes |
 | Each positive impression (`positiveImpressionsCount`) | +3, max +20 | yes |
 | Account older than 30 days (`accountAgeDays > 30`) | +10 | yes |
 | ID verification (`idVerified`, future) | +10 | not yet (no column) |
@@ -19,21 +19,24 @@ The total is clamped to 0–100. Two or more confirmed reports set `suspended: t
 
 `profiles.trust_score` is maintained by the database itself: `private.compute_trust` /
 `private.refresh_trust` and triggers in `supabase/migrations/20261212000012_trust_rules.sql`
-recompute it on every impression, confirmed report, code confirmation, no-show, withdrawal and
-verified activity. `computeTrustScoreV2` / `trustScoreBreakdownV2` mirror those rules (no face
-bonus); `computeTrustScore` / `trustScoreBreakdown` keep the original table for existing callers.
-Without the face check the maximum is 30 + 20 + 10 = 60.
+(fixed in `20261212000020_trust_rules_fixes.sql`) recompute it on every impression, report,
+code confirmation, no-show, participant row, withdrawal and verified activity, and a daily
+pg_cron job refreshes everyone for the account-age bonus. `computeTrustScoreV2` /
+`trustScoreBreakdownV2` are the TypeScript copy of those rules (no face or ID bonus) and
+`trustWithoutFace` (lib/profile) uses them; `computeTrustScore` / `trustScoreBreakdown` keep the
+original table for existing callers. Without the face check the maximum is 30 + 20 + 10 = 60.
 
 ## Levels
 
 | Key | Label | Score |
 | --- | --- | --- |
-| `new` | Nou | 0–29 |
-| `verified` | Verificat | 30–59 |
-| `trusted` | De încredere | 60–84 |
-| `core` | Membru de bază | 85–100 |
+| `new` | Nou | 0–14 |
+| `verified` | Verificat | 15–34 |
+| `trusted` | De încredere | 35–49 |
+| `core` | Membru de bază | 50–100 |
 
-Someone who is only face-verified starts at 30, so at Verificat.
+Scaled for the 60-point maximum without a face check. The database maps the score to the same
+levels in `public_profiles` and `activity_cards` (migration 0020).
 
 ## API
 
@@ -42,11 +45,11 @@ import { computeTrustScore, computeTrustScoreV2, trustScoreBreakdown, trustScore
   deriveBadges, IMPRESSION_TAGS, validateImpressionTags } from '@/lib/trust';
 
 computeTrustScore({ faceVerified: true, verifiedActivitiesCount: 2 });
-// { score: 40, level: 'verified', suspended: false }
+// { score: 40, level: 'trusted', suspended: false }
 computeTrustScoreV2({ verifiedActivitiesCount: 2, lateWithdrawalsCount: 1 });
 // { score: 5, level: 'new', suspended: false } (database rules)
 trustScoreBreakdown(input);         // { items: [{ key, label, points }], rawTotal, score }
-TRUST_LEVEL_LABELS[trustLevel(72)]; // 'De încredere'
+TRUST_LEVEL_LABELS[trustLevel(40)]; // 'De încredere'
 deriveBadges({ faceVerified: true, verifiedActivitiesCount: 5, impressionTagCounts: { punctual: 3 } });
 // Verificat facial, 5 activități verificate, punctual
 validateImpressionTags(['punctual', 'friendly']); // { ok: true, tags: [...] }

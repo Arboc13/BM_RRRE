@@ -129,7 +129,8 @@ on conflict do nothing;
 -- 4. Profiles. trust_score / face_verified_at / baseline_daily_minutes are
 --    protected columns: private.profiles_guard_protected_columns() resets them
 --    only when current_user is anon/authenticated. This file runs as postgres
---    (SQL editor, supabase db reset), so the values below are kept.
+--    (SQL editor, supabase db reset), so the values below are written; trust_score
+--    is then recomputed from the seeded history at the end of the file.
 -- ---------------------------------------------------------------------------
 insert into public.profiles (
   id, display_name, birth_date, gender, city, lat, lng, social_style,
@@ -387,5 +388,11 @@ insert into public.blocks (blocker, blocked, created_at) values
 on conflict do nothing;
 
 -- No daily_suggestions: the feed API (OC9) computes and persists them.
+
+-- ---------------------------------------------------------------------------
+-- Trust: recompute every profile with the database rules (migrations 0012/0020), so the
+-- hand-set trust values above are replaced by scores consistent with the seeded history.
+-- ---------------------------------------------------------------------------
+select private.refresh_trust(id) from public.profiles;
 
 commit;
