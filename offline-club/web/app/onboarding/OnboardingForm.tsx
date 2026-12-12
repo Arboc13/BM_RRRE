@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useSession } from "@/lib/auth/useSession";
 import { cn } from "@/lib/utils";
+import { Card } from "../_ui/ui";
+import { alertError, inputClass, primaryButton, secondaryButton } from "../_ui/styles";
+import { Chip, Field, Toggle } from "./controls";
 import { loadOnboarding, saveOnboarding, type Hobby } from "./data";
+import { toggleCategory } from "./questionnaire";
+import { HourStep, LessStep, PhoneStep, WhenStep } from "./QuestionnaireSteps";
+import { SuccessScreen, SummaryCard } from "./Summary";
 import {
   approximate,
   hasErrors,
@@ -15,29 +19,94 @@ import {
   MAX_DISPLAY_NAME,
   toIsoDate,
   validateOnboarding,
+  type Gender,
   type OnboardingErrors,
+  type OnboardingField,
   type OnboardingInput,
   type SocialStyle,
 } from "./validate";
 
 const SOCIAL_STYLES: { value: SocialStyle; label: string; hint: string }[] = [
-  { value: "introvert", label: "Introvertit", hint: "7 persoane și 3 grupuri mici (maximum 4 oameni), activități liniștite." },
-  { value: "middle", label: "La mijloc", hint: "5 persoane și 5 grupuri." },
-  { value: "extrovert", label: "Extrovertit", hint: "3 persoane și 7 grupuri." },
+  { value: "introvert", label: "Introvertit", hint: "3 activități 1 la 1 și 2 în grupuri mici (maximum 4 oameni)." },
+  { value: "middle", label: "La mijloc", hint: "2 activități 1 la 1 și 3 în grup." },
+  { value: "extrovert", label: "Extrovertit", hint: "1 activitate 1 la 1 și 4 în grup." },
 ];
 
-const inputClass =
-  "w-full rounded-xl border border-foreground/20 bg-background px-4 py-3 text-base outline-none focus:border-green-700 focus:ring-2 focus:ring-green-700/30";
-const primaryButton =
-  "w-full rounded-full bg-green-700 px-6 py-3 text-center text-base font-semibold text-white transition-colors hover:bg-green-800 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700";
-const secondaryButton =
-  "w-full rounded-full border border-foreground/20 px-6 py-3 text-center text-base font-semibold transition-colors hover:bg-foreground/5 disabled:opacity-60";
+const GENDERS: { value: Gender; label: string }[] = [
+  { value: "F", label: "Femeie" },
+  { value: "M", label: "Bărbat" },
+  { value: "X", label: "Prefer să nu spun" },
+];
 
-type Phase = "loading" | "error" | "complete" | "form";
+interface Step {
+  id: string;
+  title: string;
+  description?: string;
+  /** Fields validated before leaving the step. */
+  fields: OnboardingField[];
+  /** Whether the step counts as done in the progress sidebar; optional steps count once visited. */
+  done: (f: OnboardingInput, visited: boolean) => boolean;
+}
+
+const hasAllWindows = (f: OnboardingInput) =>
+  f.categories.length > 0 &&
+  f.categories.every((c) => f.timeWindows.some((w) => w.category === c && w.days.length > 0));
+
+const STEPS: Step[] = [
+  {
+    id: "despre",
+    title: "Despre tine",
+    fields: ["displayName", "birthDate", "gender"],
+    done: (f) => Boolean(f.displayName.trim() && f.birthDate && f.gender),
+  },
+  { id: "unde", title: "Unde ești", fields: ["city", "location"], done: (f) => Boolean(f.city.trim()) },
+  {
+    id: "telefon",
+    title: "Telefonul tău",
+    description: "Câteva întrebări scurte despre când stai pe telefon, ca să-ți propunem ceva mai bun de făcut atunci.",
+    fields: ["categories"],
+    done: (f) => f.categories.length > 0,
+  },
+  {
+    id: "cand",
+    title: "Când",
+    description: "Alege intervalul și zilele. Nu trebuie să fie exact, ne ajustăm după datele de pe telefon.",
+    fields: ["timeWindows"],
+    done: hasAllWindows,
+  },
+  { id: "mai-putin", title: "Mai puțin", fields: ["wantLess"], done: (f, v) => f.wantLess.length > 0 || v },
+  { id: "ora", title: "Până la ce oră", fields: ["maxActivityHour"], done: (_f, v) => v },
+  {
+    id: "stil",
+    title: "Stil social",
+    description: "Din cele 5 activități pe zi, decide câte sunt 1 la 1 și câte în grup. Vei vedea mereu din ambele.",
+    fields: ["socialStyle"],
+    done: (_f, v) => v,
+  },
+  {
+    id: "hobby",
+    title: "Hobby-uri",
+    description: "Alege cel puțin unul. Cu cât alegi mai multe, cu atât găsim potriviri mai bune.",
+    fields: ["hobbyIds"],
+    done: (f) => f.hobbyIds.length > 0,
+  },
+  { id: "pref", title: "Preferințe", fields: [], done: (_f, v) => v },
+  { id: "gdpr", title: "Confidențialitate", fields: ["gdprConsent"], done: (f) => f.gdprConsent },
+];
+
+const LAST = STEPS.length - 1;
+
+type Phase = "loading" | "error" | "complete" | "saved" | "form";
 type GeoState = "idle" | "locating" | "denied" | "unavailable";
 
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function pick(errors: OnboardingErrors, fields: OnboardingField[]): OnboardingErrors {
+  return Object.fromEntries(Object.entries(errors).filter(([k]) => fields.includes(k as OnboardingField)));
+}
+
 export function OnboardingForm() {
-  const router = useRouter();
   const { user } = useSession();
   const [phase, setPhase] = useState<Phase>("loading");
   const [hobbies, setHobbies] = useState<Hobby[]>([]);
@@ -47,6 +116,11 @@ export function OnboardingForm() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [geo, setGeo] = useState<GeoState>("idle");
   const [reloadKey, setReloadKey] = useState(0);
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev">("next");
+  const [visited, setVisited] = useState<Set<number>>(() => new Set([0]));
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
 
   const userId = user?.id;
   const fallbackName =
@@ -70,13 +144,26 @@ export function OnboardingForm() {
     };
   }, [userId, fallbackName, reloadKey]);
 
+  // After a step change, move focus to the new heading and bring it into view.
+  useEffect(() => {
+    if (!moved.current) return;
+    const el = headingRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+  }, [step]);
+
+  useEffect(() => {
+    if (phase === "saved") document.getElementById("done-title")?.focus();
+  }, [phase]);
+
   if (phase === "loading") {
-    return <p className="py-10 text-center text-sm text-foreground/60">Se încarcă profilul…</p>;
+    return <p className="py-10 text-center text-sm text-stone-500">Se încarcă profilul…</p>;
   }
 
   if (phase === "error" || !form) {
     return (
-      <div className="flex flex-col gap-4 py-10 text-center">
+      <Card className="mx-auto flex max-w-md flex-col gap-4 py-8 text-center">
         <p role="alert">Nu am putut încărca profilul. Verifică internetul și încearcă din nou.</p>
         <button
           type="button"
@@ -88,31 +175,39 @@ export function OnboardingForm() {
         >
           Încearcă din nou
         </button>
-      </div>
+      </Card>
     );
   }
 
-  if (phase === "complete") {
+  if (phase === "complete" || phase === "saved") {
     return (
-      <div className="flex flex-col gap-6 py-6 text-center">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-bold tracking-tight">Profilul tău e gata</h1>
-          <p className="text-foreground/70">Poți merge la sugestiile de azi sau îți poți actualiza profilul.</p>
-        </div>
-        <Link href="/feed" className={primaryButton}>
-          Mergi la sugestii
-        </Link>
-        <button type="button" className={secondaryButton} onClick={() => setPhase("form")}>
-          Editează profilul
-        </button>
-      </div>
+      <SuccessScreen
+        form={form}
+        celebrate={phase === "saved"}
+        onEdit={() => {
+          moved.current = false;
+          setStep(0);
+          setPhase("form");
+        }}
+      />
     );
   }
 
   const today = toIsoDate(new Date());
+  const current = STEPS[step];
 
   function update<K extends keyof OnboardingInput>(key: K, value: OnboardingInput[K]) {
     setForm((f) => (f ? { ...f, [key]: value } : f));
+  }
+
+  function goTo(index: number) {
+    if (index === step) return;
+    moved.current = true;
+    setDirection(index > step ? "next" : "prev");
+    setStep(index);
+    setVisited((v) => new Set(v).add(index));
+    setErrors({});
+    setSaveError(null);
   }
 
   function toggleHobby(id: string) {
@@ -144,313 +239,390 @@ export function OnboardingForm() {
     if (!form || !userId) return;
     setSaveError(null);
     const found = validateOnboarding(form, today);
-    setErrors(found);
+
+    // Not on the last step yet: check this step only, then move on.
+    if (step < LAST) {
+      const mine = pick(found, current.fields);
+      setErrors(mine);
+      if (!hasErrors(mine)) goTo(step + 1);
+      return;
+    }
+
     if (hasErrors(found)) {
-      const first = Object.keys(found)[0];
-      document.getElementById(`field-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const first = STEPS.findIndex((s) => hasErrors(pick(found, s.fields)));
+      const target = first >= 0 ? first : step;
+      goTo(target);
+      setErrors(pick(found, STEPS[target].fields));
       return;
     }
     setSaving(true);
     try {
       await saveOnboarding(getSupabaseBrowserClient(), userId, form);
-      router.push("/feed");
+      setPhase("saved");
     } catch {
       setSaveError("Nu am putut salva profilul. Verifică datele și încearcă din nou.");
+    } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight">Spune-ne despre tine</h1>
-        <p className="text-foreground/70">Ne ajută să-ți propunem oameni și grupuri potrivite în orașul tău.</p>
-      </div>
+    <form onSubmit={onSubmit} noValidate className="grid gap-8 lg:grid-cols-[16rem_1fr]">
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+        <ProgressNav form={form} step={step} visited={visited} onGo={goTo} />
+        <SummaryCard form={form} className="hidden lg:block" />
+      </aside>
 
-      <Section title="Despre tine">
-        <Field id="displayName" label="Cum să te vadă ceilalți" error={errors.displayName}>
-          <input
-            id="input-displayName"
-            className={inputClass}
-            value={form.displayName}
-            maxLength={MAX_DISPLAY_NAME}
-            autoComplete="given-name"
-            onChange={(e) => update("displayName", e.target.value)}
-          />
-        </Field>
-        <Field id="birthDate" label="Data nașterii" hint="Trebuie să ai cel puțin 18 ani. Ceilalți văd doar vârsta." error={errors.birthDate}>
-          <input
-            id="input-birthDate"
-            type="date"
-            className={inputClass}
-            value={form.birthDate}
-            max={maxBirthDate(today)}
-            min="1900-01-01"
-            onChange={(e) => update("birthDate", e.target.value)}
-          />
-        </Field>
-        <Field id="gender" label="Gen" error={errors.gender}>
-          <div className="grid grid-cols-2 gap-3">
-            {(
-              [
-                ["F", "Femeie"],
-                ["M", "Bărbat"],
-              ] as const
-            ).map(([value, label]) => (
-              <ChoiceButton key={value} selected={form.gender === value} onClick={() => update("gender", value)}>
-                {label}
-              </ChoiceButton>
-            ))}
-          </div>
-        </Field>
-      </Section>
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Profilul tău</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Spune-ne despre tine</h1>
+          <p className="text-stone-600">
+            Ne ajută să-ți propunem activități potrivite, la orele la care stai de obicei pe telefon, cu oameni din orașul
+            tău.
+          </p>
+        </div>
 
-      <Section title="Unde ești">
-        <Field id="city" label="Oraș" error={errors.city}>
-          <input
-            id="input-city"
-            className={inputClass}
-            value={form.city}
-            maxLength={MAX_CITY}
-            autoComplete="address-level2"
-            placeholder="de ex. Cluj-Napoca"
-            onChange={(e) => update("city", e.target.value)}
-          />
-        </Field>
-        <Field
-          id="location"
-          label="Locație aproximativă (opțional)"
-          hint="O folosim doar ca să calculăm distanța, rotunjită la circa 1 km. Nu o arătăm nimănui."
-          error={errors.location}
+        <Card
+          key={current.id}
+          id={`sec-${current.id}`}
+          labelledBy="step-heading"
+          className={cn("flex scroll-mt-24 flex-col gap-5 p-6", direction === "next" ? "oc-slide-next" : "oc-slide-prev")}
         >
-          {form.lat !== null && form.lng !== null ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-900">
-              <span>Locația a fost salvată.</span>
-              <button
-                type="button"
-                className="font-semibold underline underline-offset-4"
-                onClick={() => setForm((f) => (f ? { ...f, lat: null, lng: null } : f))}
-              >
-                Șterge
-              </button>
-            </div>
-          ) : (
-            <button type="button" className={secondaryButton} disabled={geo === "locating"} onClick={locateMe}>
-              {geo === "locating" ? "Se caută locația…" : "Folosește locația mea"}
-            </button>
-          )}
-          {geo === "denied" && (
-            <p className="text-sm text-foreground/70">Nu ai dat acces la locație. Poți continua și fără ea.</p>
-          )}
-          {geo === "unavailable" && (
-            <p className="text-sm text-foreground/70">Nu am putut afla locația. Poți continua și fără ea.</p>
-          )}
-        </Field>
-      </Section>
+          <div className="flex flex-col gap-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+              Pasul {step + 1} din {STEPS.length}
+            </p>
+            <h2 id="step-heading" ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
+              {current.title}
+            </h2>
+            {current.description && <p className="text-sm text-stone-600">{current.description}</p>}
+          </div>
 
-      <Section
-        title="Stil social"
-        description="Din cele 10 sugestii pe zi, decide câte sunt persoane (1 la 1) și câte grupuri. Vei vedea mereu din ambele."
-      >
-        <Field id="socialStyle" label="Cum îți place să cunoști oameni" error={errors.socialStyle}>
-          <div className="flex flex-col gap-3" role="radiogroup">
-            {SOCIAL_STYLES.map((s) => (
-              <label
-                key={s.value}
-                className={cn(
-                  "flex cursor-pointer gap-3 rounded-xl border px-4 py-3",
-                  form.socialStyle === s.value ? "border-green-700 bg-green-50" : "border-foreground/20",
-                )}
+          {current.id === "despre" && (
+            <>
+              <Field id="displayName" label="Cum să te vadă ceilalți" error={errors.displayName}>
+                <input
+                  id="input-displayName"
+                  className={inputClass}
+                  value={form.displayName}
+                  maxLength={MAX_DISPLAY_NAME}
+                  autoComplete="given-name"
+                  onChange={(e) => update("displayName", e.target.value)}
+                />
+              </Field>
+              <Field
+                id="birthDate"
+                label="Data nașterii"
+                hint="Trebuie să ai cel puțin 18 ani. Ceilalți văd doar vârsta."
+                error={errors.birthDate}
               >
                 <input
-                  type="radio"
-                  name="socialStyle"
-                  value={s.value}
-                  checked={form.socialStyle === s.value}
-                  onChange={() => update("socialStyle", s.value)}
-                  className="mt-1 accent-green-700"
+                  id="input-birthDate"
+                  type="date"
+                  className={inputClass}
+                  value={form.birthDate}
+                  max={maxBirthDate(today)}
+                  min="1900-01-01"
+                  onChange={(e) => update("birthDate", e.target.value)}
                 />
-                <span className="flex flex-col">
-                  <span className="font-semibold">{s.label}</span>
-                  <span className="text-sm text-foreground/70">{s.hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </Field>
-      </Section>
+              </Field>
+              <Field id="gender" group label="Gen" error={errors.gender}>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {GENDERS.map((g) => (
+                    <Chip
+                      key={g.value}
+                      size="lg"
+                      selected={form.gender === g.value}
+                      onClick={() =>
+                        setForm((f) =>
+                          f
+                            ? { ...f, gender: g.value, sameGenderOnly: g.value === "X" ? false : f.sameGenderOnly }
+                            : f,
+                        )
+                      }
+                    >
+                      {g.label}
+                    </Chip>
+                  ))}
+                </div>
+              </Field>
+            </>
+          )}
 
-      <Section title="Hobby-uri" description="Alege cel puțin unul. Cu cât alegi mai multe, cu atât găsim potriviri mai bune.">
-        <Field id="hobbyIds" label="Ce îți place să faci" error={errors.hobbyIds}>
-          {hobbies.length === 0 ? (
-            <p className="text-sm text-foreground/70">Lista de hobby-uri e goală momentan. Revino puțin mai târziu.</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {hobbies.map((h) => {
-                const selected = form.hobbyIds.includes(h.id);
-                return (
-                  <button
-                    key={h.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => toggleHobby(h.id)}
+          {current.id === "unde" && (
+            <>
+              <Field id="city" label="Oraș" error={errors.city}>
+                <input
+                  id="input-city"
+                  className={inputClass}
+                  value={form.city}
+                  maxLength={MAX_CITY}
+                  autoComplete="address-level2"
+                  placeholder="de ex. Cluj-Napoca"
+                  onChange={(e) => update("city", e.target.value)}
+                />
+              </Field>
+              <Field
+                id="location"
+                group
+                label="Locație aproximativă (opțional)"
+                hint="O folosim doar ca să calculăm distanța, rotunjită la circa 1 km. Nu o arătăm nimănui."
+                error={errors.location}
+              >
+                {form.lat !== null && form.lng !== null ? (
+                  <div className="flex items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                    <span>Locația a fost salvată.</span>
+                    <button
+                      type="button"
+                      className="font-semibold underline underline-offset-4"
+                      onClick={() => setForm((f) => (f ? { ...f, lat: null, lng: null } : f))}
+                    >
+                      Șterge
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className={secondaryButton} disabled={geo === "locating"} onClick={locateMe}>
+                    {geo === "locating" ? "Se caută locația…" : "Folosește locația mea"}
+                  </button>
+                )}
+                {geo === "denied" && (
+                  <p className="text-sm text-stone-600">Nu ai dat acces la locație. Poți continua și fără ea.</p>
+                )}
+                {geo === "unavailable" && (
+                  <p className="text-sm text-stone-600">Nu am putut afla locația. Poți continua și fără ea.</p>
+                )}
+              </Field>
+            </>
+          )}
+
+          {current.id === "telefon" && (
+            <PhoneStep form={form} errors={errors} onToggle={(c) => setForm((f) => (f ? toggleCategory(f, c) : f))} />
+          )}
+
+          {current.id === "cand" && (
+            <WhenStep
+              form={form}
+              errors={errors}
+              onChange={(w) =>
+                setForm((f) =>
+                  f ? { ...f, timeWindows: f.timeWindows.map((x) => (x.category === w.category ? w : x)) } : f,
+                )
+              }
+            />
+          )}
+
+          {current.id === "mai-putin" && (
+            <LessStep
+              form={form}
+              errors={errors}
+              onToggle={(c) =>
+                setForm((f) =>
+                  f
+                    ? { ...f, wantLess: f.wantLess.includes(c) ? f.wantLess.filter((x) => x !== c) : [...f.wantLess, c] }
+                    : f,
+                )
+              }
+            />
+          )}
+
+          {current.id === "ora" && (
+            <HourStep form={form} errors={errors} onChange={(h) => update("maxActivityHour", h)} />
+          )}
+
+          {current.id === "stil" && (
+            <Field id="socialStyle" group label="Cum îți place să cunoști oameni" error={errors.socialStyle}>
+              <div className="flex flex-col gap-3">
+                {SOCIAL_STYLES.map((s) => (
+                  <label
+                    key={s.value}
                     className={cn(
-                      "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                      selected
-                        ? "border-green-700 bg-green-700 text-white"
-                        : "border-foreground/20 hover:bg-foreground/5",
+                      "flex cursor-pointer gap-3 rounded-xl border px-4 py-3 transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0",
+                      form.socialStyle === s.value
+                        ? "border-emerald-500 bg-emerald-50 shadow-sm"
+                        : "border-stone-200 bg-white/70 hover:bg-white",
                     )}
                   >
-                    {h.name_ro}
-                  </button>
-                );
-              })}
+                    <input
+                      type="radio"
+                      name="socialStyle"
+                      value={s.value}
+                      checked={form.socialStyle === s.value}
+                      onChange={() => update("socialStyle", s.value)}
+                      className="mt-1 accent-emerald-600"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-semibold">{s.label}</span>
+                      <span className="text-sm text-stone-600">{s.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </Field>
+          )}
+
+          {current.id === "hobby" && (
+            <Field id="hobbyIds" group label="Ce îți place să faci" error={errors.hobbyIds}>
+              {hobbies.length === 0 ? (
+                <p className="text-sm text-stone-600">Lista de hobby-uri e goală momentan. Revino puțin mai târziu.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {hobbies.map((h) => (
+                    <Chip key={h.id} selected={form.hobbyIds.includes(h.id)} onClick={() => toggleHobby(h.id)}>
+                      {h.name_ro}
+                    </Chip>
+                  ))}
+                </div>
+              )}
+            </Field>
+          )}
+
+          {current.id === "pref" && (
+            <>
+              <Toggle
+                checked={form.gender !== "X" && form.sameGenderOnly}
+                disabled={form.gender === "X"}
+                onChange={(v) => update("sameGenderOnly", v)}
+                label="Doar persoane de același gen"
+                hint={
+                  form.gender === "X"
+                    ? "Nu e disponibilă pentru că ai ales „Prefer să nu spun”: fără gen nu știm cu cine să te potrivim. O poți activa dacă alegi genul la primul pas."
+                    : "Îți propunem doar persoane de același gen și grupuri potrivite pentru tine."
+                }
+              />
+              <Toggle
+                checked={form.shareHabits}
+                onChange={(v) => update("shareHabits", v)}
+                label="Arată obiceiurile comune de pe telefon"
+                hint="Pe cardurile de potrivire poate apărea, de exemplu, „amândoi deschideți TikTok seara”. Apare doar dacă și celălalt e de acord. Nu arătăm niciodată câte minute stai pe telefon."
+              />
+            </>
+          )}
+
+          {current.id === "gdpr" && (
+            <div id="field-gdprConsent" className="flex flex-col gap-2">
+              <label className="flex cursor-pointer gap-3 rounded-xl border border-stone-200 bg-white/70 px-4 py-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.gdprConsent}
+                  onChange={(e) => update("gdprConsent", e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0 accent-emerald-600"
+                  aria-invalid={Boolean(errors.gdprConsent)}
+                />
+                <span className="flex flex-col gap-2">
+                  <span className="font-semibold">Sunt de acord cu prelucrarea datelor mele (GDPR).</span>
+                  <span className="text-stone-600">
+                    De pe telefon primim doar aplicația, categoria ei, ziua, ora și minutele: numele doar pentru primele
+                    10 aplicații, restul adunate pe categorii. Niciodată mesaje, conținut sau locație. Răspunsurile la
+                    chestionar și datele de pe telefon le vezi doar tu și poți deconecta telefonul sau cere ștergerea
+                    contului oricând.
+                  </span>
+                </span>
+              </label>
+              {errors.gdprConsent && (
+                <p role="alert" className="text-sm text-red-700">
+                  {errors.gdprConsent}
+                </p>
+              )}
             </div>
           )}
-        </Field>
-      </Section>
 
-      <Section title="Preferințe">
-        <Toggle
-          checked={form.sameGenderOnly}
-          onChange={(v) => update("sameGenderOnly", v)}
-          label="Doar persoane de același gen"
-          hint="Îți propunem doar persoane de același gen și grupuri potrivite pentru tine."
-        />
-        <Toggle
-          checked={form.shareHabits}
-          onChange={(v) => update("shareHabits", v)}
-          label="Arată obiceiurile comune de pe telefon"
-          hint="Pe cardurile de potrivire poate apărea, de exemplu, „amândoi deschideți TikTok seara”. Apare doar dacă și celălalt e de acord. Nu arătăm niciodată câte minute stai pe telefon."
-        />
-      </Section>
-
-      <Section title="Confidențialitate">
-        <div id="field-gdprConsent" className="flex flex-col gap-2">
-          <label className="flex cursor-pointer gap-3 rounded-xl border border-foreground/20 px-4 py-3 text-sm">
-            <input
-              type="checkbox"
-              checked={form.gdprConsent}
-              onChange={(e) => update("gdprConsent", e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 accent-green-700"
-              aria-invalid={Boolean(errors.gdprConsent)}
-            />
-            <span className="flex flex-col gap-2">
-              <span className="font-semibold">Sunt de acord cu prelucrarea datelor mele (GDPR).</span>
-              <span className="text-foreground/70">
-                Selfie-ul de la verificarea facială nu se păstrează niciodată: îl comparăm în browser și reținem doar că ai
-                fost verificat. De pe telefon încărcăm doar profilul aplicație × oră pentru primele 10 aplicații folosite
-                (ce aplicație și la ce oră), niciodată mesaje, conținut sau istoric. Poți cere oricând ștergerea contului.
-              </span>
-            </span>
-          </label>
-          {errors.gdprConsent && (
-            <p role="alert" className="text-sm text-red-700">
-              {errors.gdprConsent}
+          {saveError && (
+            <p role="alert" className={alertError}>
+              {saveError}
             </p>
           )}
-        </div>
-      </Section>
 
-      {hasErrors(errors) && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-          Mai sunt câteva câmpuri de completat. Le-am marcat mai sus.
-        </p>
-      )}
-      {saveError && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-          {saveError}
-        </p>
-      )}
+          <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row">
+            {step > 0 && (
+              <button type="button" className={cn(secondaryButton, "sm:w-auto")} onClick={() => goTo(step - 1)}>
+                Înapoi
+              </button>
+            )}
+            <button type="submit" disabled={saving} className={cn(primaryButton, "sm:flex-1")}>
+              {step < LAST ? "Continuă" : saving ? "Se salvează…" : "Salvează și gata"}
+            </button>
+          </div>
+        </Card>
 
-      <button type="submit" disabled={saving} className={primaryButton}>
-        {saving ? "Se salvează…" : "Salvează și mergi mai departe"}
-      </button>
+        <SummaryCard form={form} className="lg:hidden" />
+      </div>
     </form>
   );
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+/** Progress bar plus the list of steps; each item jumps to its step. */
+function ProgressNav({
+  form,
+  step,
+  visited,
+  onGo,
+}: {
+  form: OnboardingInput;
+  step: number;
+  visited: Set<number>;
+  onGo: (index: number) => void;
+}) {
+  const done = STEPS.map((s, i) => s.done(form, visited.has(i) && i !== step));
+  const count = done.filter(Boolean).length;
+  const pct = Math.round((count / STEPS.length) * 100);
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {description && <p className="text-sm text-foreground/70">{description}</p>}
+    <Card className="p-5">
+      <div className="flex items-baseline justify-between">
+        <p className="text-sm font-semibold uppercase tracking-wide text-stone-500">Completat</p>
+        <p className="text-2xl font-bold text-emerald-700">{pct}%</p>
       </div>
-      {children}
-    </section>
-  );
-}
-
-function Field({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div id={`field-${id}`} className="flex flex-col gap-2">
-      <label htmlFor={`input-${id}`} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="text-xs text-foreground/60">{hint}</p>}
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ChoiceButton({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-4 py-3 text-base font-medium transition-colors",
-        selected ? "border-green-700 bg-green-700 text-white" : "border-foreground/20 hover:bg-foreground/5",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  label: string;
-  hint: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-foreground/20 px-4 py-3">
-      <span className="flex flex-col gap-1">
-        <span className="font-medium">{label}</span>
-        <span className="text-sm text-foreground/70">{hint}</span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-5 w-5 shrink-0 accent-green-700"
-      />
-    </label>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-stone-200"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Cât din profil ai completat"
+      >
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-600 transition-all duration-500 motion-reduce:transition-none"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-3 text-sm text-stone-600 lg:hidden">
+        Pasul {step + 1} din {STEPS.length}: <span className="font-medium text-stone-900">{STEPS[step].title}</span>
+      </p>
+      <nav aria-label="Pașii profilului" className="mt-4 hidden lg:block">
+        <ol className="flex flex-col gap-1">
+          {STEPS.map((s, i) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                aria-current={i === step ? "step" : undefined}
+                onClick={() => onGo(i)}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-sm transition focus-visible:outline-2 focus-visible:outline-green-700",
+                  i === step ? "bg-emerald-50" : "hover:bg-stone-100",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold transition",
+                    done[i]
+                      ? "bg-emerald-600 text-white"
+                      : i === step
+                        ? "bg-emerald-100 text-emerald-800 ring-2 ring-emerald-500"
+                        : "bg-stone-200 text-stone-500",
+                  )}
+                  aria-hidden
+                >
+                  {done[i] ? "✓" : i + 1}
+                </span>
+                <span className={i === step || done[i] ? "font-medium text-stone-900" : "text-stone-600"}>
+                  {s.title}
+                  {done[i] && <span className="sr-only"> (completat)</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </Card>
   );
 }

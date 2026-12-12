@@ -1,15 +1,15 @@
-import type { Metadata } from 'next';
-import { RequireAuth } from '@/lib/auth/RequireAuth';
-import FeedView from './FeedView';
+import type { Metadata } from "next";
+import { PageShell } from "@/app/_ui/PageShell";
+import FeedView from "./FeedView";
 
 export const metadata: Metadata = {
-  title: 'Sugestiile de azi · Offline Club',
+  title: "Activitățile de azi · Offline Club",
 };
 
 export default function FeedPage() {
   return (
-    <RequireAuth>
+    <PageShell active="/feed">
       <FeedView />
-    </RequireAuth>
+    </PageShell>
   );
 }

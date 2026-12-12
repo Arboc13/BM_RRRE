@@ -1,20 +1,13 @@
-"use client";
+import type { Metadata } from "next";
+import { PageShell } from "../_ui/PageShell";
+import { OwnProfile } from "./OwnProfile";
 
-import { RequireAuth } from "@/lib/auth/RequireAuth";
-import { useSession } from "@/lib/auth/useSession";
-import { ProfileView } from "./ProfileView";
-
-function MyProfile() {
-  const { user } = useSession();
-  return user ? <ProfileView userId={user.id} viewerId={user.id} /> : null;
-}
+export const metadata: Metadata = { title: "Profilul tău · Offline Club" };
 
 export default function MyProfilePage() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8">
-      <RequireAuth>
-        <MyProfile />
-      </RequireAuth>
-    </main>
+    <PageShell active="/profile">
+      <OwnProfile />
+    </PageShell>
   );
 }
