@@ -71,7 +71,8 @@ export function PairingPanel() {
       setState(await loadPhoneState());
       setNow(new Date());
       setError(null);
-    } catch {
+    } catch (err) {
+      console.error("conectare: loading phone state failed", err);
       setError("Nu am putut încărca starea telefonului. Verifică conexiunea și reîncarcă pagina.");
     }
   }, []);
@@ -92,6 +93,7 @@ export function PairingPanel() {
     setNeedsProfile(false);
     const { error: err } = await getSupabaseBrowserClient().rpc("create_pairing_code");
     if (err) {
+      console.error("conectare: create_pairing_code failed", err);
       if (err.code === "P0002") setNeedsProfile(true);
       else setError("Nu am putut genera codul. Încearcă din nou.");
     }
