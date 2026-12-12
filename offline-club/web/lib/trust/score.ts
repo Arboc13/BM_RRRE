@@ -1,8 +1,18 @@
 import { trustLevel, type TrustLevel } from './levels';
 
-/** Plain inputs for the trust score; callers map DB rows to this shape. */
+/**
+ * Plain inputs for the trust score; callers map DB rows to this shape.
+ *
+ * Two rule sets share this input:
+ * - computeTrustScore / trustScoreBreakdown: the original points table (+30 for face verification).
+ *   Kept for existing callers (app/api/impressions).
+ * - computeTrustScoreV2 / trustScoreBreakdownV2: the rules the database applies
+ *   (private.compute_trust in supabase/migrations/20261212000012_trust_rules.sql): no face
+ *   verification bonus (v2 has no face check), -5 per late withdrawal. Prefer these.
+ */
 export interface TrustInput {
-  faceVerified: boolean;
+  /** Only counted by the original rules; ignored by the V2 (database) rules. */
+  faceVerified?: boolean;
   verifiedActivitiesCount?: number;
   positiveImpressionsCount?: number;
   accountAgeDays?: number;
@@ -12,6 +22,8 @@ export interface TrustInput {
   noShowCount?: number;
   /** Reports confirmed by moderation (unconfirmed reports never count). */
   confirmedReportsCount?: number;
+  /** Withdrawals less than 3 h before the start (activity_withdrawals.late). */
+  lateWithdrawalsCount?: number;
 }
 
 export interface TrustResult {
@@ -31,6 +43,7 @@ export const TRUST_POINTS = {
   accountAgeMinDays: 30,
   idVerified: 10,
   perNoShow: -15,
+  perLateWithdrawal: -5,
   perConfirmedReport: -25,
   suspendAtConfirmedReports: 2,
   min: 0,
@@ -44,6 +57,7 @@ export type TrustContributionKey =
   | 'accountAge'
   | 'idVerified'
   | 'noShows'
+  | 'lateWithdrawals'
   | 'confirmedReports';
 
 export interface TrustContribution {
@@ -69,16 +83,16 @@ function clamp(n: number): number {
   return Math.min(TRUST_POINTS.max, Math.max(TRUST_POINTS.min, n));
 }
 
-/** Lists every non-zero contribution to the score, in points-table order. */
-export function trustScoreBreakdown(input: TrustInput): TrustBreakdown {
+function breakdown(input: TrustInput, faceBonus: boolean): TrustBreakdown {
   const P = TRUST_POINTS;
   const activities = count(input.verifiedActivitiesCount);
   const impressions = count(input.positiveImpressionsCount);
   const noShows = count(input.noShowCount);
   const reports = count(input.confirmedReportsCount);
+  const late = count(input.lateWithdrawalsCount);
 
   const all: TrustContribution[] = [
-    { key: 'faceVerified', label: 'Verificare facială', points: input.faceVerified ? P.faceVerified : 0 },
+    { key: 'faceVerified', label: 'Verificare facială', points: faceBonus && input.faceVerified ? P.faceVerified : 0 },
     {
       key: 'verifiedActivities',
       label: `Activități verificate (${activities})`,
@@ -96,6 +110,7 @@ export function trustScoreBreakdown(input: TrustInput): TrustBreakdown {
     },
     { key: 'idVerified', label: 'Verificare cu buletinul', points: input.idVerified ? P.idVerified : 0 },
     { key: 'noShows', label: `Absențe neanunțate (${noShows})`, points: noShows * P.perNoShow },
+    { key: 'lateWithdrawals', label: `Retrageri târzii (${late})`, points: late * P.perLateWithdrawal },
     {
       key: 'confirmedReports',
       label: `Rapoarte confirmate de moderare (${reports})`,
@@ -108,12 +123,30 @@ export function trustScoreBreakdown(input: TrustInput): TrustBreakdown {
   return { items, rawTotal, score: clamp(rawTotal) };
 }
 
-/** Computes the 0–100 trust score, its level and whether the account is suspended. */
-export function computeTrustScore(input: TrustInput): TrustResult {
-  const { score } = trustScoreBreakdown(input);
+function result({ score }: TrustBreakdown, input: TrustInput): TrustResult {
   return {
     score,
     level: trustLevel(score),
     suspended: count(input.confirmedReportsCount) >= TRUST_POINTS.suspendAtConfirmedReports,
   };
+}
+
+/** Original rules: every non-zero contribution, in points-table order (face verification counts). */
+export function trustScoreBreakdown(input: TrustInput): TrustBreakdown {
+  return breakdown(input, true);
+}
+
+/** Original rules: the 0–100 trust score, its level and whether the account is suspended. */
+export function computeTrustScore(input: TrustInput): TrustResult {
+  return result(trustScoreBreakdown(input), input);
+}
+
+/** Database rules (private.compute_trust): like trustScoreBreakdown, without the face verification bonus. */
+export function trustScoreBreakdownV2(input: TrustInput): TrustBreakdown {
+  return breakdown(input, false);
+}
+
+/** Database rules (private.compute_trust): the score profiles.trust_score holds. */
+export function computeTrustScoreV2(input: TrustInput): TrustResult {
+  return result(trustScoreBreakdownV2(input), input);
 }

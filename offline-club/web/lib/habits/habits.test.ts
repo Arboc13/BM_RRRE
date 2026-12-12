@@ -5,6 +5,7 @@ import {
   formatDays,
   formatHabit,
   habitCategoryOf,
+  MAX_HABITS,
   phoneDays,
   weekdayOf,
   type QuestionnaireHabit,
@@ -88,16 +89,24 @@ describe('detectPhoneHabits', () => {
     expect(habits.filter((h) => h.category === 'games')).toHaveLength(1);
   });
 
-  it('returns at most 3 habits', () => {
+  it('returns at most 5 habits, the most frequent first', () => {
     const many = [
-      ...rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [8, 9], minutes: 30 }),
-      ...rows({ app: TIKTOK, weekdays: ALL_WEEK, hours: [12, 13], minutes: 30 }),
-      ...rows({ app: 'com.netflix.mediaclient', weekdays: ALL_WEEK, hours: [16, 17], minutes: 30 }),
+      ...rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [8, 9], minutes: 24 }),
+      ...rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [14, 15], minutes: 28 }),
+      ...rows({ app: TIKTOK, weekdays: ALL_WEEK, hours: [12, 13], minutes: 25 }),
+      ...rows({ app: 'com.netflix.mediaclient', weekdays: ALL_WEEK, hours: [16, 17], minutes: 26 }),
+      ...rows({ app: INSTAGRAM, weekdays: ALL_WEEK, hours: [6, 7], minutes: 27 }),
       ...rows({ app: 'com.spotify.music', weekdays: ALL_WEEK, hours: [20, 21], minutes: 40 }),
     ];
     const habits = detectPhoneHabits(many, TODAY);
-    expect(habits).toHaveLength(3);
-    expect(habits[0].category).toBe('music');
+    expect(MAX_HABITS).toBe(5);
+    expect(habits.map((h) => `${h.category}@${h.fromHour}`)).toEqual([
+      'music@20',
+      'games@14',
+      'social@6',
+      'streaming@16',
+      'short-video@12',
+    ]);
   });
 });
 
@@ -116,9 +125,25 @@ describe('buildHabitProfile', () => {
     expect(profile[1].avgMinutes).toBe(0);
   });
 
-  it('puts phone habits first and fills missing categories from the questionnaire, up to 3', () => {
+  it('puts phone habits first and fills missing categories from the questionnaire', () => {
     const profile = buildHabitProfile(ANDREI_ROWS, questionnaire, TODAY);
     expect(profile.map((h) => `${h.category}:${h.source}`)).toEqual(['games:phone', 'short-video:phone', 'streaming:questionnaire']);
+  });
+
+  it('stops at 5 habits in all', () => {
+    const more: QuestionnaireHabit[] = [
+      ...questionnaire,
+      { category: 'music', days: [2], fromHour: 8, toHour: 10 },
+      { category: 'social', days: [3], fromHour: 12, toHour: 14 },
+    ];
+    const profile = buildHabitProfile(ANDREI_ROWS, [...more, { category: 'social', days: [4], fromHour: 9, toHour: 11 }], TODAY);
+    expect(profile.map((h) => `${h.category}:${h.source}`)).toEqual([
+      'games:phone',
+      'short-video:phone',
+      'streaming:questionnaire',
+      'music:questionnaire',
+      'social:questionnaire',
+    ]);
   });
 
   it('is empty with no data and no questionnaire', () => {
