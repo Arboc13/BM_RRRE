@@ -11,6 +11,7 @@
 --
 -- Times: screen_time_hourly (day, hour) and activity days are Europe/Bucharest local time,
 -- like seed_v2.sql. Safe to run more than once in the Supabase SQL Editor (no temp tables).
+-- The four public functions are redefined by 20261212000022_challenge_fixes.sql (OC41 review).
 
 -- ---------------------------------------------------------------------------
 -- challenges
