@@ -1,12 +1,15 @@
 package ro.offlineclub.collector
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.net.Uri
 import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
@@ -40,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var connectedText: TextView
     private lateinit var statusText: TextView
     private lateinit var errorText: TextView
+    private lateinit var batteryWarning: TextView
+    /** The battery prompt is shown at most once per app launch, so a "Deny" is respected. */
+    private var batteryAsked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,18 +84,10 @@ class MainActivity : Activity() {
         // 3. Status
         statusText = text("", 14f)
         errorText = text("", 13f, color = Color.parseColor("#B91C1C"))
-        root.addView(
-            card(
-                "3. Stare",
-                statusText,
-                errorText,
-                button("Trimite acum") { syncNow() },
-                secondaryButton("Setarea de baterie") {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                },
-                text("Pe unele telefoane (Xiaomi, Samsung) scoate Offline Club din optimizarea bateriei, ca trimiterea orară să nu fie oprită.", 12f, color = muted),
-            ),
-        )
+        batteryWarning = text("Optimizarea bateriei e pornită pentru Offline Club, așa că trimiterea se poate întârzia. Atinge aici ca s-o oprești.", 13f, color = Color.parseColor("#B45309")).apply {
+            setOnClickListener { askBatteryExemption() }
+        }
+        root.addView(card("3. Stare", statusText, errorText, batteryWarning))
         root.addView(text("Pe server ajung doar numele aplicației, categoria, ziua, ora și minutele. Fără conținut, fără locație.", 12f, color = muted).withTop(16))
 
         setContentView(
@@ -116,6 +114,27 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        val prefs = Prefs(this)
+        val access = UsageReader(this).hasUsageAccess()
+        // Ask once usage access is done, so the two system screens don't pile up.
+        if (access && !batteryExempt() && !batteryAsked) {
+            batteryAsked = true
+            askBatteryExemption()
+        }
+        // Opening the app also uploads, if the last upload is older than 15 minutes.
+        if (access && prefs.code != null && System.currentTimeMillis() - prefs.lastSyncMs > 15 * 60_000L) syncNow()
+    }
+
+    private fun batteryExempt(): Boolean =
+        getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    /** System pop-up "Let Offline Club always run in the background?"; falls back to the settings list. */
+    private fun askBatteryExemption() {
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
     }
 
     override fun onDestroy() {
@@ -166,8 +185,10 @@ class MainActivity : Activity() {
         errorText.text = prefs.lastError ?: ""
 
         val last = prefs.lastSyncMs
-        val lastLine = if (last == 0L) "Încă nu s-a trimis nimic." else "Ultima trimitere: acum ${ago(last)} (${prefs.lastRows} rânduri)."
+        val sent = if (last == 0L) "Încă nu s-a trimis nimic." else "Ultima trimitere: acum ${ago(last)} (${prefs.lastRows} rânduri)."
+        val lastLine = if (code == null) sent else "$sent\nSe trimite singur, o dată pe oră."
         statusText.text = lastLine
+        batteryWarning.visibility = if (access && !batteryExempt()) View.VISIBLE else View.GONE
         if (access) {
             worker.execute {
                 val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
