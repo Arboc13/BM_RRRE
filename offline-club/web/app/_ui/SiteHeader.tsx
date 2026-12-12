@@ -8,9 +8,11 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Logo } from "./ui";
 
 const LINKS = [
+  { href: "/feed", label: "Azi" },
+  { href: "/activity", label: "Activitățile mele" },
   { href: "/panou", label: "Panou" },
+  { href: "/profile", label: "Profil" },
   { href: "/conectare", label: "Telefon" },
-  { href: "/onboarding", label: "Profil" },
 ];
 
 /** Top bar in the /demo3 style: logo, pill navigation, signed-in user. */
