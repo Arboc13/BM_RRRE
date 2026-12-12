@@ -175,6 +175,9 @@ begin
            and (not a.women_only or v_prof_gender = 'F')
            and l.local_start + make_interval(mins => a.duration_minutes)
                <= l.local_start::date + make_interval(hours => v_prof_max_activity_hour)
+           -- Skip activities already suggested that day (e.g. the challenge bonus, ranks 6-7).
+           and not exists (select 1 from public.activity_suggestions sx
+                            where sx.user_id = p_user and sx.day = v_day and sx.activity_id = a.id)
       ),
       scored as (
         select c.*,
@@ -267,7 +270,8 @@ begin
                  || case when f.joined < f.min_participants and f.min_participants - f.joined = 1
                          then ' Mai lipsește un singur om ca să fie confirmată.' else '' end
              ))
-        from final f;
+        from final f
+      on conflict do nothing;
     if found then
       v_filled := v_filled + 1;
     end if;
