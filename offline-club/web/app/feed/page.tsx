@@ -4,7 +4,7 @@ import FeedView from "./FeedView";
 import TimeWonIntro from "./TimeWonIntro";
 
 export const metadata: Metadata = {
-  title: "Activitățile de azi · Offline Club",
+  title: "Activitățile de azi · OutThere",
 };
 
 export default function FeedPage() {

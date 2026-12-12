@@ -91,7 +91,7 @@ export function InviteFriends({ card, userId }: { card: ActivityCard; userId: st
       {!friends && !loadFailed && <div className="h-16 animate-pulse rounded-xl bg-stone-100 motion-reduce:animate-none" aria-hidden />}
       {friends && friends.length === 0 && (
         <p className="text-sm text-stone-600">
-          Încă nu ai prieteni în Offline Club. După o activitate verificată, apasă „Adaugă ca prieten” când lași impresii.
+          Încă nu ai prieteni în OutThere. După o activitate verificată, apasă „Adaugă ca prieten” când lași impresii.
         </p>
       )}
       {rows.length > 0 && (

@@ -313,9 +313,8 @@ revoke all on function public.confirm_activity_code(uuid, text)    from public, 
 grant execute on function public.confirm_activity_code(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- One-off backfill: every existing profile gets the database score. On `supabase db reset` the
--- seeds run after the migrations, so this finds no profiles there; seed.sql recomputes every
--- profile at its end instead.
+-- One-off backfill: every existing profile gets the database score. Note that this replaces
+-- hand-set demo scores (seed.sql) with the computed ones.
 -- ---------------------------------------------------------------------------
 do $$
 begin

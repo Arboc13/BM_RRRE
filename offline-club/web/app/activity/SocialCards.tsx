@@ -28,8 +28,12 @@ async function loadSocial(): Promise<Loaded | null> {
   const requests = incomingRequests(rows, me);
   const invites = pendingInvitesForMe(mine.invites, mine.cards, me, new Date());
   const people = await loadPeople(supabase, [...requests.map((r) => r.from_user), ...invites.flatMap((i) => i.fromUserIds)]);
-  // public_profiles hides blocked and suspended people: drop their requests too.
-  return { requests: requests.filter((r) => people.has(r.from_user)), invites, people };
+  // public_profiles hides blocked and suspended people: drop their requests and invites too.
+  return {
+    requests: requests.filter((r) => people.has(r.from_user)),
+    invites: invites.filter((i) => i.fromUserIds.some((id) => people.has(id))),
+    people,
+  };
 }
 
 /** "Cereri de prietenie" and "Invitații" on /activity. */
@@ -82,12 +86,12 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
   const router = useRouter();
   const now = useNow();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; accept: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const visible = invites.filter((i) => !hidden.has(i.inviteId));
 
   async function answer(invite: PendingInvite, accept: boolean) {
-    setBusy(invite.inviteId);
+    setBusy({ id: invite.inviteId, accept });
     setError(null);
     try {
       await respondInvite(getSupabaseBrowserClient(), invite.inviteId, accept);
@@ -131,7 +135,7 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
                     disabled={busy !== null}
                     className={`${primaryButton} w-auto px-5 py-2 text-sm`}
                   >
-                    {busy === inv.inviteId ? "Se trimite…" : "Accept"}
+                    {busy?.id === inv.inviteId && busy.accept ? "Se trimite…" : "Accept"}
                   </button>
                   <button
                     type="button"
@@ -139,7 +143,7 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
                     disabled={busy !== null}
                     className={`${secondaryButton} w-auto px-5 py-2 text-sm`}
                   >
-                    Refuz
+                    {busy?.id === inv.inviteId && !busy.accept ? "…" : "Refuz"}
                   </button>
                 </div>
               </li>
@@ -158,13 +162,13 @@ function InvitesCard({ invites, people }: { invites: PendingInvite[]; people: Ma
 
 function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]; people: Map<string, Friend> }) {
   const [answered, setAnswered] = useState<Map<string, boolean>>(new Map());
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; accept: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = requests.filter((r) => !answered.has(r.id));
   const accepted = requests.filter((r) => answered.get(r.id) === true);
 
   async function answer(id: string, accept: boolean) {
-    setBusy(id);
+    setBusy({ id, accept });
     setError(null);
     try {
       await answerFriendRequest(getSupabaseBrowserClient(), id, accept);
@@ -207,7 +211,7 @@ function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]
                     aria-label={`Acceptă cererea de la ${name}`}
                     className={`${primaryButton} w-auto px-4 py-2 text-sm`}
                   >
-                    {busy === r.id ? "…" : "Acceptă"}
+                    {busy?.id === r.id && busy.accept ? "…" : "Acceptă"}
                   </button>
                   <button
                     type="button"
@@ -216,7 +220,7 @@ function FriendRequestsCard({ requests, people }: { requests: FriendRequestRow[]
                     aria-label={`Refuză cererea de la ${name}`}
                     className={`${secondaryButton} w-auto px-4 py-2 text-sm`}
                   >
-                    Refuz
+                    {busy?.id === r.id && !busy.accept ? "…" : "Refuz"}
                   </button>
                 </span>
               </li>

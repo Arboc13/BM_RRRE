@@ -61,15 +61,21 @@ export default function ChallengeBanner({ onBonus }: { onBonus?: () => void }) {
   // The window is over: check the phone data once (a pending result stays "accepted").
   useEffect(() => {
     if (!ended || !challenge || settledFor.current === challenge.id) return;
+    let alive = true;
     settledFor.current = challenge.id;
     const supabase = getSupabaseBrowserClient();
     finishChallenge(supabase, challenge.id)
       .then(async (c) => {
-        setUpcoming(await upcomingBonus(supabase, c));
+        const list = await upcomingBonus(supabase, c);
+        if (!alive) return;
+        setUpcoming(list);
         setChallenge(c);
         if (c.status === "succeeded") onBonus?.();
       })
       .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [ended, challenge, onBonus]);
 
   if (!ready) return null;

@@ -78,8 +78,8 @@ create trigger trust_on_report
   after insert or update of status, reported or delete on public.reports
   for each row execute function private.trust_on_report();
 
--- activity_participants: every insert and delete (incl. the cascade from a deleted activity),
--- and updates of confirmed_at / no_show.
+-- activity_participants: insert/delete only when the row actually affects trust
+-- (confirmed_at set or no_show), plus updates of confirmed_at / no_show.
 create or replace function private.trust_on_participant()
 returns trigger
 language plpgsql
@@ -87,6 +87,12 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'INSERT' and new.confirmed_at is null and not new.no_show then
+    return null;
+  end if;
+  if tg_op = 'DELETE' and old.confirmed_at is null and not old.no_show then
+    return null;
+  end if;
   if tg_op = 'UPDATE'
      and old.user_id = new.user_id
      and old.no_show is not distinct from new.no_show
@@ -108,7 +114,7 @@ create trigger trust_on_participant
   after insert or update or delete on public.activity_participants
   for each row execute function private.trust_on_participant();
 
--- activity_withdrawals: insert, update (e.g. the late flag) and delete.
+-- activity_withdrawals: only late withdrawals affect trust (-5).
 create or replace function private.trust_on_withdrawal()
 returns trigger
 language plpgsql
@@ -116,6 +122,15 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'INSERT' and not new.late then
+    return null;
+  end if;
+  if tg_op = 'DELETE' and not old.late then
+    return null;
+  end if;
+  if tg_op = 'UPDATE' and not old.late and not new.late then
+    return null;
+  end if;
   if tg_op in ('UPDATE', 'DELETE') then
     perform private.refresh_trust(old.user_id);
   end if;
@@ -131,21 +146,33 @@ create trigger trust_on_withdrawal
   after insert or update or delete on public.activity_withdrawals
   for each row execute function private.trust_on_withdrawal();
 
--- impressions (0012) already fire on insert and delete; activities (0012) fire on status
--- changes, and deleting an activity reaches the scores through the participant cascade above.
+-- activities: refresh participants in deterministic user_id order to avoid lock deadlocks.
+create or replace function private.trust_on_activity_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.refresh_trust(ap.user_id)
+     from (select distinct user_id from public.activity_participants where activity_id = new.id order by user_id) ap;
+  return null;
+end;
+$$;
 
-revoke all on function private.trust_on_report()      from public, anon, authenticated;
-revoke all on function private.trust_on_participant() from public, anon, authenticated;
-revoke all on function private.trust_on_withdrawal()  from public, anon, authenticated;
+revoke all on function private.trust_on_report()          from public, anon, authenticated;
+revoke all on function private.trust_on_participant()     from public, anon, authenticated;
+revoke all on function private.trust_on_withdrawal()      from public, anon, authenticated;
+revoke all on function private.trust_on_activity_status() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 3. Daily refresh (account age). Cheap at this scale: one pass over all profiles.
+-- 3. Daily refresh (account age). Cheap at this scale: one ordered pass over all profiles.
 -- ---------------------------------------------------------------------------
 do $$
 begin
-  create extension if not exists pg_cron with schema extensions;
+  create extension if not exists pg_cron;
   perform cron.schedule('outthere-refresh-trust', '15 3 * * *',
-    'select private.refresh_trust(id) from public.profiles');
+    'select private.refresh_trust(id) from public.profiles order by id');
 exception when others then
   raise notice 'pg_cron unavailable (%): the account-age bonus is applied on the next trust event only', sqlerrm;
 end;

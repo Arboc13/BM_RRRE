@@ -26,8 +26,8 @@ export const POST = withUser<Ctx>(async (req, { user, client }, ctx) => {
     p_activity: id,
     p_code: parsed.value.code,
   });
-  // Code window (migration 0012): the database message is Romanian and meant for the user.
-  if (error?.code === "P0001") return badRequest(error.message, "code_window");
+  // Code window (0012) and rate limit (0016): the database message is Romanian and meant for the user.
+  if (error?.code === "P0001" || error?.code === "P0429") return badRequest(error.message, "code_window");
   if (error) throw error;
   if (matched !== true) {
     return badRequest("Codul nu se potrivește. Verifică cifrele arătate de celălalt participant.", "wrong_code");

@@ -4,18 +4,20 @@ import { useId, type RefObject } from "react";
 import { CHALLENGE_BONUS_COUNT } from "@/lib/challenge";
 import { useDialogFocus } from "@/app/_ui/useDialogFocus";
 import { PhoneOffIcon } from "@/app/_ui/icons";
-import { primaryButton, secondaryButton } from "@/app/_ui/styles";
+import { alertError, primaryButton, secondaryButton } from "@/app/_ui/styles";
 
 /** The pop-up the phone shows: "Accepți provocarea?" with Accept / Nu acum. Escape = Nu acum. */
 export default function ChallengeDialog({
   until,
   busy,
+  error,
   returnFocus,
   onAccept,
   onDecline,
 }: {
   until: string;
   busy: string | null;
+  error?: string | null;
   returnFocus: RefObject<HTMLElement | null>;
   onAccept: () => void;
   onDecline: () => void;
@@ -42,7 +44,7 @@ export default function ChallengeDialog({
             <PhoneOffIcon />
           </span>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">Offline Club · acum</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">OutThere · acum</p>
             <h2 id={titleId} className="mt-1 text-xl font-bold tracking-tight">
               Accepți provocarea?
             </h2>
@@ -51,6 +53,11 @@ export default function ChallengeDialog({
         <p id={descId} className="mt-4 text-stone-700">
           Nu folosi telefonul până la <b>{until}</b> și primești <b>{CHALLENGE_BONUS_COUNT} activități în plus</b> mâine.
         </p>
+        {error && (
+          <p role="alert" className={`${alertError} mt-4`}>
+            {error}
+          </p>
+        )}
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" onClick={onDecline} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
             {busy === "decline" ? "…" : "Nu acum"}

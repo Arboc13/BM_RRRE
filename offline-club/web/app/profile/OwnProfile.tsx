@@ -196,7 +196,9 @@ async function loadOwnProfile(userId: string): Promise<State> {
     reinvite = pickReinvite(mine, (similar.data as ActivityCard[] | null) ?? [], userId, now);
   }
 
-  const verifiedCount = attended.count ?? 0;
+  const verifiedCount = attended.error
+    ? Math.max(summary?.verifiedActivitiesCount ?? 0, mine.filter((a) => a.status === "verified").length)
+    : (attended.count ?? 0);
   const minutesWon = verifiedMinutes(mine);
   const grid = screen.length > 0 ? hourlyTotals(screen, today) : null;
 
@@ -403,12 +405,12 @@ function TrustCard({ trust }: { trust: OwnTrust }) {
         role="meter"
         aria-label="Scorul tău de încredere"
         aria-valuemin={0}
-        aria-valuemax={100}
+        aria-valuemax={MAX_SCORE_WITHOUT_FACE}
         aria-valuenow={trust.score}
       >
         <div
           className="h-2.5 rounded-full bg-gradient-to-r from-green-600 to-emerald-400"
-          style={{ width: `${Math.min(100, shown)}%` }}
+          style={{ width: `${Math.min(100, (shown / MAX_SCORE_WITHOUT_FACE) * 100)}%` }}
         />
       </div>
       <p className="mt-2 text-xs text-stone-500">

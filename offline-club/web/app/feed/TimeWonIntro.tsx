@@ -6,26 +6,26 @@ import { useDialogFocus } from "@/app/_ui/useDialogFocus";
 import { useReducedMotion } from "@/app/_ui/useReducedMotion";
 import { formatMinutes } from "@/lib/habits";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { ClockIcon, CloseIcon, SparkleIcon } from "@/app/_ui/icons";
+import { ClockIcon, CloseIcon, SproutIcon } from "@/app/_ui/icons";
 import { Card } from "@/app/_ui/ui";
 import { useCountUp } from "@/app/profile/parts";
 
-/** Shown once per browser session (docs/flux.md, "La deschidere"). */
-const SESSION_KEY = "oc-time-won-intro";
+/** Shown once per browser session per user (docs/flux.md, "La deschidere"). */
+const SESSION_PREFIX = "oc-time-won-intro";
 const COUNT_MS = 1500;
 const SHOW_MS = 2500;
 
-function readSeen(): boolean {
+function readSeen(key: string): boolean {
   try {
-    return window.sessionStorage.getItem(SESSION_KEY) === "1";
+    return window.sessionStorage.getItem(key) === "1";
   } catch {
     return false; // Storage blocked: show it, it is short.
   }
 }
 
-function markSeen() {
+function markSeen(key: string) {
   try {
-    window.sessionStorage.setItem(SESSION_KEY, "1");
+    window.sessionStorage.setItem(key, "1");
   } catch {
     // Ignore: worst case it shows again.
   }
@@ -42,11 +42,17 @@ export default function TimeWonIntro() {
 
   useEffect(() => {
     let alive = true;
-    if (readSeen()) return;
-    loadTimeWon(getSupabaseBrowserClient())
-      .then((m) => {
-        if (!alive || readSeen()) return;
-        markSeen();
+    const supabase = getSupabaseBrowserClient();
+    supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        const uid = data.session?.user.id;
+        if (!alive || !uid) return;
+        const key = `${SESSION_PREFIX}:${uid}`;
+        if (readSeen(key)) return;
+        const m = await loadTimeWon(supabase);
+        if (!alive || readSeen(key)) return;
+        markSeen(key);
         setMinutes(m);
         setOpen(true);
       })
@@ -111,7 +117,7 @@ function Overlay({ minutes, onClose }: { minutes: number; onClose: () => void })
       ) : (
         <p aria-hidden className="oc-pop max-w-md text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
           <span className="oc-bob mb-3 block text-6xl text-green-700">
-            <SparkleIcon />
+            <SproutIcon />
           </span>
           Prima ta oră offline te așteaptă azi.
         </p>
@@ -138,7 +144,7 @@ function StaticLine({ minutes, onClose }: { minutes: number; onClose: () => void
     <Card className="mb-6 flex items-center justify-between gap-4">
       <p className="text-stone-700" role="status">
         <span aria-hidden className="mr-2">
-          {minutes > 0 ? <ClockIcon /> : <SparkleIcon />}
+          {minutes > 0 ? <ClockIcon /> : <SproutIcon />}
         </span>
         {message(minutes)}
       </p>

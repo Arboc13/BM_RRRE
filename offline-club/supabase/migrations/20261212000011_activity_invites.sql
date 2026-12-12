@@ -6,9 +6,9 @@
 --   verified_activity_count()   number of verified activities of a user, for public profiles
 --                               (replaces a service-role count in /api/impressions/summary)
 --
--- Impressions, reports, blocks and friend requests are inserted directly with the user's own
--- session under the RLS policies from 0003/0008; 0021 tightens them to people who attended
--- (confirmed with a code, not a no-show).
+-- Impressions, reports, blocks and friend requests need nothing new: the RLS policies from
+-- 0003/0008 already let a participant of a verified activity (generated ones included) insert
+-- impressions and friend requests directly with their own session.
 --
 -- Idempotent: safe to run again in the Supabase SQL Editor.
 

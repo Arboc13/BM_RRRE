@@ -48,6 +48,10 @@ export default function FeedView() {
     }
   }, []);
 
+  const reloadFeed = useCallback(() => {
+    void fetchAll();
+  }, [fetchAll]);
+
   useEffect(() => {
     let active = true;
     loadSuggestions(getSupabaseBrowserClient())
@@ -158,7 +162,7 @@ export default function FeedView() {
     );
   }
 
-  if (!current) return <EmptyState onBonus={() => void fetchAll()} />;
+  if (!current) return <EmptyState onBonus={reloadFeed} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -246,7 +250,7 @@ export default function FeedView() {
         </div>
 
         <aside className="flex flex-col gap-4">
-          <ChallengeBanner onBonus={() => void fetchAll()} />
+          <ChallengeBanner onBonus={reloadFeed} />
           <Card labelledBy="feed-day-list">
             <CardTitle id="feed-day-list" aside={<span className="text-xs text-stone-400">{count} azi</span>}>
               Ziua ta
@@ -330,7 +334,6 @@ function EmptyState({ onBonus }: { onBonus: () => void }) {
               Completează profilul: orașul, hobby-urile și cât de social ești.
             </li>
           </ol>
-          <ChallengeBanner onBonus={onBonus} />
           <p className="text-sm text-stone-500">Dacă le-ai făcut deja, revino puțin mai târziu: sugestiile de azi sunt pe drum.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/conectare" className={`${primaryButton} sm:w-auto`}>
@@ -342,6 +345,9 @@ function EmptyState({ onBonus }: { onBonus: () => void }) {
           </div>
         </div>
       </Card>
+      <div className="max-w-2xl">
+        <ChallengeBanner onBonus={onBonus} />
+      </div>
     </div>
   );
 }

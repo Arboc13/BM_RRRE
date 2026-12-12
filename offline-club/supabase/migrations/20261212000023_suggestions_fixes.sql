@@ -30,8 +30,8 @@
 -- ---------------------------------------------------------------------------
 -- Habits of one user (lib/habits/detect.ts buildHabitProfile): with >= 3 days of phone data in
 -- the last 14 days, 2-hour windows whose weekday average is > 45 min on >= 3 weekdays, best
--- first, at most 3, two windows of one category at least 2 h apart; then questionnaire windows
--- (onboarding_answers.time_windows) for categories the phone did not find, up to 3 in all.
+-- first, at most 5 (OC43), two windows of one category at least 2 h apart; then questionnaire
+-- windows (onboarding_answers.time_windows) for categories the phone did not find, up to 5 in all.
 -- days: 0 = Monday ... 6 = Sunday. minutes: average in the window (phone only).
 -- ---------------------------------------------------------------------------
 drop function if exists private.user_habits(uuid);
@@ -72,11 +72,23 @@ begin
           from public.screen_time_hourly s
          where s.user_id = p_user and s.day between v_today - 13 and v_today
       ),
-      -- Average per category, weekday and hour. Every weekday occurs exactly twice in 14 days.
+      -- Average per category, weekday and hour over the user's observed span (up to 14 days),
+      -- so new accounts with 3-7 days of data do not get their real averages halved.
+      span as (
+        select min(st.day) as earliest from st
+      ),
+      wd_counts as (
+        select extract(isodow from d::date)::int - 1 as wd, count(*)::numeric as cnt
+          from span sp, generate_series(sp.earliest, v_today, interval '1 day') as d
+         group by 1
+      ),
       grid as (
-        select st.cat, extract(isodow from st.day)::int - 1 as wd, st.hour, sum(st.mins) / 2.0 as avg
-          from st where st.cat is not null
-         group by st.cat, extract(isodow from st.day), st.hour
+        select st.cat, extract(isodow from st.day)::int - 1 as wd, st.hour,
+               sum(st.mins) / greatest(1, wc.cnt) as avg
+          from st
+          join wd_counts wc on wc.wd = extract(isodow from st.day)::int - 1
+         where st.cat is not null
+         group by st.cat, extract(isodow from st.day), st.hour, wc.cnt
       ),
       win as (
         select g.cat, f.h0, g.wd, sum(g.avg) as mins
@@ -92,7 +104,7 @@ begin
       having count(*) >= 3
        order by weight desc, w.h0
     loop
-      exit when v_n >= 3;
+      exit when v_n >= 5;
       continue when exists (
         select 1 from unnest(v_cats, v_froms) as p(cat, f)
          where p.cat = c.cat and c.h0 < p.f + 4 and p.f < c.h0 + 4);
@@ -123,7 +135,7 @@ begin
        and (w.e ->> 'from_hour')::int < (w.e ->> 'to_hour')::int
      order by w.n
   loop
-    exit when v_n >= 3;
+    exit when v_n >= 5;
     continue when c.cat = any (v_cats);
     category := c.cat; days := c.wds; from_hour := c.f; to_hour := c.t; minutes := null;
     return next;
@@ -157,10 +169,10 @@ as $$
       where ap.activity_id = a.id and ap.user_id <> p_user) j
    cross join lateral (
      select case when pl.id is null then null
-                 else 6371 * 2 * asin(sqrt(
+                 else 6371 * 2 * asin(sqrt(least(1.0,
                         power(sin(radians(pl.lat - coalesce(pr.lat, 46.7712)) / 2), 2)
                         + cos(radians(coalesce(pr.lat, 46.7712))) * cos(radians(pl.lat))
-                          * power(sin(radians(pl.lng - coalesce(pr.lng, 23.6236)) / 2), 2)))
+                          * power(sin(radians(pl.lng - coalesce(pr.lng, 23.6236)) / 2), 2))))
             end as km) d
    where pr.id = p_user
      and not pr.suspended
@@ -173,11 +185,12 @@ as $$
      and (not a.women_only or pr.gender is not distinct from 'F')                 -- women_only
      and j.joined < a.max_participants                                             -- full
      and (d.km is null or d.km <= 5)                                               -- too_far
-     and not (pr.same_gender_only and exists (                                     -- same_gender
+     and not exists (                                                              -- same_gender (either side)
            select 1 from public.activity_participants ap
              join public.profiles op on op.id = ap.user_id
             where ap.activity_id = a.id and ap.user_id <> p_user
-              and op.gender is distinct from pr.gender))
+              and (pr.same_gender_only or op.same_gender_only)
+              and op.gender is distinct from pr.gender)
      and not (pr.social_style = 'introvert' and a.format = 'group'                 -- group_too_big
               and a.max_participants > 4)
      and not exists (                                                              -- blocked
@@ -264,6 +277,8 @@ begin
         from private.suggestion_candidates(p_user, v_day) c
        where not exists (select 1 from public.activity_suggestions sx
                           where sx.user_id = p_user and sx.day = v_day and sx.activity_id = c.id)
+         and not exists (select 1 from public.activity_participants ap
+                          where ap.activity_id = c.id and ap.user_id = p_user)
     ),
     scored as (
       select c.*,
@@ -289,8 +304,8 @@ begin
         left join lateral (
           select hh.category, hh.from_hour, hh.to_hour, hh.minutes,
                  case when c.wd = any (hh.days)
-                      then least(c.start_min + c.duration_minutes, hh.to_hour * 60)
-                           - greatest(c.start_min, hh.from_hour * 60)
+                      then greatest(0, least(c.start_min + c.duration_minutes, hh.to_hour * 60)
+                                       - greatest(c.start_min, hh.from_hour * 60))
                       else 0 end as overlap
             from habits hh
            where hh.category = c.category

@@ -30,7 +30,7 @@ import {
 import { useNow } from "@/app/activity/useNow";
 import { useReducedMotion } from "@/app/_ui/useReducedMotion";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { PhoneIcon, PhoneOffIcon, SparkleIcon } from "@/app/_ui/icons";
+import { PhoneIcon, PhoneOffIcon, TrophyIcon } from "@/app/_ui/icons";
 import { Card, CardTitle, Confetti, PageTitle } from "@/app/_ui/ui";
 import { alertError, alertInfo, primaryButton, secondaryButton } from "@/app/_ui/styles";
 import BonusBadge from "@/app/feed/BonusBadge";
@@ -56,8 +56,16 @@ const demoBadge = "rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold u
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** Earliest window_end that respond_challenge (migration 0022) will still accept. */
+function minAcceptableEnd(now: Date): number {
+  const next = new Date(now);
+  next.setMinutes(0, 0, 0);
+  next.setHours(next.getHours() + 2);
+  return next.getTime();
+}
+
 /** Why the challenge would appear now, in words. */
-function triggerText(context: ChallengeContext, now: Date): string {
+function triggerText(context: ChallengeContext, now: Date, demo: boolean): string {
   const trigger = challengeTrigger({ now, ...context });
   if (trigger === "after_max_hour") {
     return `E trecut de ora ta maximă (${pad(context.maxActivityHour % 24)}:00). E momentul perfect să lași telefonul până dimineață.`;
@@ -66,7 +74,8 @@ function triggerText(context: ChallengeContext, now: Date): string {
   if (trigger === "no_activity" && w.habit) {
     return `De obicei acum stai pe ${HABIT_CATEGORY_LABELS[w.habit.category].toLowerCase()} (${formatWindow(w.habit)}) și azi nu avem nicio activitate potrivită în intervalul ăsta.`;
   }
-  return "Provocarea apare când stai pe telefon după ora ta maximă sau când în intervalul tău problematic nu avem nicio activitate pentru tine. Pentru demo o poți porni oricând.";
+  const base = "Provocarea apare când stai pe telefon după ora ta maximă sau când în intervalul tău problematic nu avem nicio activitate pentru tine.";
+  return demo ? `${base} Pentru demo o poți porni oricând.` : base;
 }
 
 export default function ChallengeView() {
@@ -139,10 +148,10 @@ export default function ChallengeView() {
 
   // At the end of the window, check the phone use once.
   useEffect(() => {
-    if (!ended || !challenge || finishedFor.current === challenge.id) return;
+    if (!ended || !challenge || busy !== null || finishedFor.current === challenge.id) return;
     finishedFor.current = challenge.id;
     void act("finish", () => finishChallenge(getSupabaseBrowserClient(), challenge.id));
-  }, [ended, challenge, act]);
+  }, [ended, challenge, busy, act]);
 
   if (load.status === "loading") {
     return (
@@ -188,7 +197,8 @@ export default function ChallengeView() {
     void act("offer", () => offerChallenge(supabase, w.kind === "window" ? w.endsAt : undefined));
   };
 
-  const dialogOpen = challenge?.status === "offered" && new Date(challenge.window_end) > now;
+  const canStart = paired || demo;
+  const dialogOpen = challenge?.status === "offered" && new Date(challenge.window_end).getTime() >= minAcceptableEnd(now);
   const status = challenge?.status ?? null;
 
   return (
@@ -202,7 +212,7 @@ export default function ChallengeView() {
         {notice}
       </div>
 
-      {error && (
+      {error && !dialogOpen && (
         <p role="alert" className={`${alertError} max-w-2xl`}>
           {error}
         </p>
@@ -234,16 +244,17 @@ export default function ChallengeView() {
             focus={focusResult}
             now={now}
             demo={demo}
+            canStart={canStart}
             onAgain={offer}
             busy={busy}
           />
         ) : status === "failed" && challenge ? (
-          <Failed challenge={challenge} headingRef={heading} focus={focusResult} onAgain={offer} busy={busy} />
+          <Failed challenge={challenge} headingRef={heading} focus={focusResult} canStart={canStart} onAgain={offer} busy={busy} />
         ) : (
           <Start
-            text={triggerText(context, now)}
+            text={triggerText(context, now, demo)}
             demo={demo}
-            canStart={paired || demo}
+            canStart={canStart}
             declined={status === "declined"}
             busy={busy}
             onOffer={offer}
@@ -255,6 +266,7 @@ export default function ChallengeView() {
         <ChallengeDialog
           until={formatUntil(new Date(challenge.window_end), now)}
           busy={busy}
+          error={error}
           returnFocus={section}
           onAccept={() => void act("accept", () => respondChallenge(supabase, challenge.id, true), () =>
             setNotice("Provocare acceptată. Numărătoarea a început."),
@@ -428,6 +440,7 @@ function Success({
   focus,
   now,
   demo,
+  canStart,
   onAgain,
   busy,
 }: {
@@ -438,6 +451,7 @@ function Success({
   focus: boolean;
   now: Date;
   demo: boolean;
+  canStart: boolean;
   onAgain: () => void;
   busy: string | null;
 }) {
@@ -445,20 +459,23 @@ function Success({
     if (focus) headingRef.current?.focus();
   }, [headingRef, focus]);
   const when = dayLabel(challenge.bonus_day, now);
+  const whenCap = `${when.charAt(0).toUpperCase()}${when.slice(1)}`;
   return (
     <Card className="relative max-w-2xl overflow-visible" labelledBy="challenge-success">
       {!reducedMotion && <Confetti pieces={36} />}
       <div className="oc-pop flex flex-col gap-4 text-center">
         <span aria-hidden className="text-6xl text-amber-500">
-          <SparkleIcon />
+          <TrophyIcon />
         </span>
         <h2 id="challenge-success" ref={headingRef} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
           Ai reușit provocarea!
         </h2>
         <p className="text-stone-700">
           {challenge.bonus_count > 0
-            ? `${when.charAt(0).toUpperCase()}${when.slice(1)} ai 7 activități în loc de 5. Le găsești în feed, marcate cu „+2 bonus”.`
-            : `Bravo! Doar că ${when} nu mai erau activități libere, așa că nu am putut adăuga bonusul de data asta.`}
+            ? `${whenCap} ai 7 activități în loc de 5. Le găsești în feed, marcate cu „+2 bonus”.`
+            : bonus.length > 0
+              ? `${whenCap} ai deja cele ${bonus.length} activități bonus în feed (7 în loc de 5).`
+              : `Bravo! Doar că ${when} nu mai erau activități libere, așa că nu am putut adăuga bonusul de data asta.`}
           {challenge.simulated && " (Reușită simulată pentru demo.)"}
         </p>
       </div>
@@ -484,9 +501,11 @@ function Success({
         <Link href="/feed" className={`${primaryButton} sm:w-auto`}>
           Înapoi la feed
         </Link>
-        <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
-          {demo ? "Simulează o nouă provocare" : "Încă o provocare"}
-        </button>
+        {canStart && (
+          <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
+            {demo ? "Simulează o nouă provocare" : "Încă o provocare"}
+          </button>
+        )}
       </div>
     </Card>
   );
@@ -496,12 +515,14 @@ function Failed({
   challenge,
   headingRef,
   focus,
+  canStart,
   onAgain,
   busy,
 }: {
   challenge: Challenge;
   headingRef: RefObject<HTMLHeadingElement | null>;
   focus: boolean;
+  canStart: boolean;
   onAgain: () => void;
   busy: string | null;
 }) {
@@ -527,9 +548,15 @@ function Failed({
           <Link href="/feed" className={`${primaryButton} sm:w-auto`}>
             Înapoi la feed
           </Link>
-          <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
-            Încearcă din nou
-          </button>
+          {canStart ? (
+            <button type="button" onClick={onAgain} disabled={busy !== null} className={`${secondaryButton} sm:w-auto`}>
+              Încearcă din nou
+            </button>
+          ) : (
+            <Link href="/conectare" className={`${secondaryButton} sm:w-auto`}>
+              Conectează telefonul
+            </Link>
+          )}
         </div>
       </div>
     </Card>

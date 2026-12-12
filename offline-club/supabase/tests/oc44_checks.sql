@@ -137,6 +137,8 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', vm, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', vm::text, true);  -- older auth.uid() reads this one
   perform public.ensure_my_suggestions();
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
   if exists (select 1 from public.activity_suggestions where user_id in (vm, vs, vi, vb) and day <> v_today) then
     raise exception 'OC44 check failed: a day other than today was filled';
   end if;
