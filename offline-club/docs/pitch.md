@@ -111,8 +111,12 @@ Cifra de 83% (Generația Z) din versiunea veche a acestui document nu are o surs
 **„Nu e tot o aplicație pe care stai?”**
 > „Nu. Ai 5 activități pe zi și nimic de derulat. Chatul se deschide când se atinge numărul minim de persoane și se închide la 24 de ore după activitate. Aplicația de pe telefon nici măcar nu are ce să arate.”
 
+_Chatul e bonus (OC16) și nu e făcut: îl prezentăm ca plan sau scoatem fraza._
+
 **„Ce se întâmplă dacă nu se adună destui oameni?”**
 > „Minimul e mic (2–4), activitățile aproape de minim urcă în feed, iar dacă tot nu se adună, se anulează cu 3 ore înainte și primești altă propunere.”
+
+_Acum activitatea doar se anulează; propunerea nouă nu e făcută._
 
 **„Cum faceți pe iPhone?”**
 > „Apple nu permite citirea automată a datelor de utilizare, așa că pornim pe Android. iPhone-ul e în planurile de după hackathon.”
@@ -138,7 +142,7 @@ Dacă avem un local care a spus „da”, chiar și printr-un mesaj, acesta e mo
 ### Riscuri
 
 **„Ce faceți cu datele de pe telefon? Nu e o problemă de GDPR?”**
-> „Pe server ajung doar categoria aplicației, ora și minutele, fără conținut. Utilizatorul își dă acordul explicit și poate deconecta telefonul și șterge datele oricând.”
+> „Pe server ajung, pentru fiecare oră, aplicațiile folosite, categoria lor și minutele. Păstrăm cu nume doar primele 10 aplicații din fiecare trimitere; restul le adunăm pe categorii. Fără conținut și fără mesaje. Doar tu îți vezi cifrele, pe pagina ta de statistici; ceilalți nu le văd. Îți dai acordul explicit și poți deconecta telefonul și șterge datele oricând.”
 
 **„Dacă se întâmplă ceva rău la o întâlnire?”**
 > „Siguranța e o funcție de bază: trust score, doar locuri publice sau partenere, filtru de gen, buton «Trimite unui prieten unde sunt» și moderare pentru rapoarte. Prima activitate cu oameni noi e mereu într-un loc public.”

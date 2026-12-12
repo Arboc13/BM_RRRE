@@ -1,5 +1,9 @@
 # lib/scoring
 
+> **Two parts.** Most of this README is the legacy person scoring (OC5). It is used now only by the
+> `/demo` and `/demo2` pages and the legacy person feed (`web/app/api/feed`, OC9), which the v2 activity feed
+> replaced. The activity scoring (OC25, `activity.ts`) is described at the end.
+
 Pure TypeScript suggestion algorithm for Offline Club (no DB or Supabase imports). Callers map
 rows to the types in `types.ts` and import everything from `@/lib/scoring` (`index.ts`).
 
@@ -14,7 +18,8 @@ rows to the types in `types.ts` and import everything from `@/lib/scoring` (`ind
 
 ## Pipeline
 
-1. **Filter** (`filterCandidates`, `filterGroups`): drop not face-verified, > 20 km (or unknown
+1. **Filter** (`filterCandidates`, `filterGroups`): drop not face-verified (face verification was
+   later dropped from the product; this filter is legacy), > 20 km (or unknown
    distance), under 18 or outside the age range, friends, blocked, declined in the last 30 days,
    no shared hobby. Same-gender filter is honoured on both sides; women-only groups are shown only
    to women; same-gender viewers only see groups whose members share their gender.
@@ -49,3 +54,41 @@ rows to the types in `types.ts` and import everything from `@/lib/scoring` (`ind
 
 `npx vitest run lib/scoring` from `offline-club/web`. Includes the spec oracle
 ("Exemplu: ce vede Ana": Bogdan 0.73, Diana 0.49, Cristi 0.43).
+
+## Activity scoring (OC25, `activity.ts`)
+
+Scores generated activities for one viewer. Pure functions, exported from `index.ts`.
+
+`score = 0.40 O + 0.20 H + 0.15 D + 0.15 S + 0.10 M` (`ACTIVITY_WEIGHTS`)
+
+| | How (0..1) |
+| --- | --- |
+| O | Share of the activity's minutes inside a habit window of the same category, on that weekday |
+| H | 1 if the activity's hobby is one of the viewer's, 0.5 for a related hobby (`DEFAULT_RELATED_HOBBIES`), else 0 |
+| D | 1 - km / 5, never below 0 |
+| S | 1 when the format suits the style (`middle` suits both), else 0.5 |
+| M | 1 when exactly one person is missing, `joined / min` when more are missing, 0.5 once the minimum is reached |
+
+- `scoreActivity(activity, viewer)` returns the components and the score.
+- `activityHiddenReason` hides an activity that is women-only for a non-woman, full, over 5 km,
+  already started, has someone of another gender for a same-gender viewer, or is a group over 4
+  for an introvert.
+- `buildDailyFeed(activities, viewer)` keeps 5: the best of each format in the style's split
+  (`ACTIVITY_SPLIT`: introvert 3 one-on-one / 2 group, middle 2/3, extrovert 1/4), filled from the
+  other format if one runs short, sorted by score. It also returns the hidden ones with the reason.
+
+Used by `/demo2` and `/demo3`. The live suggestions are not computed here: `supabase/seed_v2.sql`
+(section 6) computes them in SQL with the same weights and split (OC44 will do it per account),
+but some rules differ:
+
+- **O:** 0.5 if the viewer has no habits at all; 0 if no habit in that category; 0.75 for a habit
+  with no time window (from the questionnaire); 1 if the start hour is between one hour before the
+  window and its end; else 0.5.
+- **H:** 0.5 if the viewer has no hobbies; 1 if the template is mapped to one of their hobbies;
+  else 0. No related hobbies.
+- **D:** 0.5 when the place is unknown.
+- **S:** for an introvert, a group of at most 4 also counts as 1.
+- **M:** 2 missing gives 0.5, 3 or more give 0.
+- No 5 km cut and no same-gender filter (OC53 adds that to `activity_cards`); a small
+  deterministic jitter breaks ties; activities on the suggestion's day rank before
+  the next day's.

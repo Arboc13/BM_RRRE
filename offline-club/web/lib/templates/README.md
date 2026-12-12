@@ -2,6 +2,21 @@
 
 Pure TypeScript (no I/O, no real clock) that picks the activity shown on a feed card. Spec: "Pasul 4: activitatea propusă" and "Siguranță și etică".
 
+> **Legacy for the feed.** This picked the activity on a card of the old person feed (`web/app/api/feed`,
+> OC9). The v2 feed (`/feed`) doesn't use it: activities and their `template_key` come from the database
+> (`supabase/seed_v2.sql`). Still used by `/demo`, `/demo2` and the OC11 activity API (`web/app/api/activity`).
+
+**Two category vocabularies.** `AppCategory` here (`games`, `language`, `fitness`, `music`, `creative`,
+`video`, `photo`, `short-video`) is not the habit category list in `lib/habits/categories.ts` (`games`,
+`social`, `short-video`, `streaming`, `music`), which `/panou`, the habits and the v2 activities use.
+The same app can land in different categories:
+
+| App | here | `lib/habits` |
+| --- | --- | --- |
+| YouTube | `short-video` | `streaming` |
+| Instagram, Facebook | `photo` | `social` |
+| Snapchat | `short-video` | `social` |
+
 ## Files
 
 - `categories.ts`: `AppCategory`, `categoryForPackage(pkg)` (Android package name to category, `null` if unknown), `sharedCategories(a, b)`.
