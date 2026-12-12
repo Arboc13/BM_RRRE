@@ -8,6 +8,10 @@ import { CardTitle } from "../../_ui/ui";
 import { secondaryButton } from "../../_ui/styles";
 import { shareMessage } from "../logic";
 
+/** Secondary pill, 44 px tall: a small sibling of `secondaryButton`. */
+const smallPill =
+  "inline-flex min-h-11 items-center justify-center rounded-full border-2 border-ink bg-white px-5 text-sm font-bold text-ink transition hover:bg-stone-100 active:scale-[0.98]";
+
 /** Safety tips from docs/siguranta.md plus "Trimite unui prieten unde sunt". */
 export function SafetyBox({ card, now, maps }: { card: ActivityCard; now: Date; maps: string | null }) {
   const [note, setNote] = useState<string | null>(null);
@@ -61,17 +65,15 @@ export function SafetyBox({ card, now, maps }: { card: ActivityCard; now: Date; 
       <button type="button" onClick={share} className={`${secondaryButton} mt-4`}>
         Trimite unui prieten unde sunt
       </button>
-      <p className="mt-2 text-xs text-stone-500">
-        Sau prin{" "}
-        <a href={sms} className="font-medium underline underline-offset-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+        <span>Sau prin</span>
+        <a href={sms} className={smallPill}>
           SMS
-        </a>{" "}
-        ori{" "}
-        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">
+        </a>
+        <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={smallPill}>
           WhatsApp
         </a>
-        .
-      </p>
+      </div>
       {note && (
         <p role="status" className="mt-2 text-xs text-stone-600">
           {note}

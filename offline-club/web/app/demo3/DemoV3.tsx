@@ -137,20 +137,20 @@ export default function DemoV3() {
     <div className="relative min-h-screen bg-stone-50 text-stone-900">
       <Backdrop />
       <header className="sticky top-0 z-20 border-b border-white/60 bg-white/70 shadow-sm shadow-stone-900/5 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
           <div className="flex items-center gap-2">
             <span className="oc-pulse flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-green-600 to-emerald-700 text-sm font-bold text-white">O</span>
-            <span className="text-lg font-bold tracking-tight">Offline Club</span>
+            <span className="text-lg font-bold tracking-tight">OutThere</span>
             <span className="hidden rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 sm:inline">demo · date inventate</span>
           </div>
-          <nav className="flex flex-1 gap-1 overflow-x-auto">
+          <nav className="order-last flex w-full flex-wrap gap-1 sm:order-none sm:w-auto sm:flex-1 sm:flex-nowrap sm:overflow-x-auto">
             {TABS.map((t) => (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
                 aria-current={tab === t.key}
-                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-all duration-300 ${tab === t.key ? 'bg-stone-900 text-white shadow-md' : 'text-stone-600 hover:bg-white/80'}`}
+                className={`whitespace-nowrap rounded-full px-3 py-2.5 text-sm sm:px-3.5 sm:py-1.5 font-medium transition-all duration-300 ${tab === t.key ? 'bg-stone-900 text-white shadow-md' : 'text-stone-600 hover:bg-white/80'}`}
               >
                 {t.label}
               </button>
@@ -164,7 +164,7 @@ export default function DemoV3() {
           >
             🔔 Simulează notificarea
           </button>
-          <button type="button" onClick={() => setTab('profile')} className="flex items-center gap-2">
+          <button type="button" onClick={() => setTab('profile')} className="ml-auto flex items-center gap-2 sm:ml-0">
             <Avatar id={me.id} name={me.name} size="sm" />
             <span className="hidden text-sm font-medium lg:inline">{me.name}</span>
             <span className="hidden lg:inline"><TrustBadge score={me.trustScore} /></span>
@@ -201,7 +201,7 @@ export default function DemoV3() {
         <div role="alert" className="oc-notify fixed right-4 top-20 z-30 w-[22rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-stone-200 bg-white/95 p-4 shadow-xl backdrop-blur">
           <div className="flex items-center gap-2 text-xs text-stone-500">
             <span className="flex h-5 w-5 items-center justify-center rounded bg-green-700 text-[10px] font-bold text-white">O</span>
-            Offline Club · acum
+            OutThere · acum
           </div>
           <p className="mt-2 text-sm">
             <b>E 18:00, de obicei acum te joci pe telefon.</b> {formatWhen(notifyActivity.startsAt).split(',')[0]} la {formatTime(notifyActivity.startsAt)} e board games la{' '}
