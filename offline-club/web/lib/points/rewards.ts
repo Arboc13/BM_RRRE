@@ -43,6 +43,12 @@ export const REWARDS = {
     label: "Zile la rând cu o ieșire",
     note: "+2 în prima zi, +4 în a doua, până la +10 pe zi",
   },
+  // OC79, 20261212000028_challenge_points.sql
+  challenge_won: {
+    points: 5,
+    label: "Provocarea „fără telefon” reușită",
+    note: "o dată pe zi",
+  },
 } as const;
 
 export type PointReason = keyof typeof REWARDS;

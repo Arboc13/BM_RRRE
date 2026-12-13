@@ -63,11 +63,15 @@ describe("REWARDS", () => {
     expect(oc75).toMatch(
       new RegExp(`'streak_day', least\\(${REWARDS.streak_day.points} \\* [\\w.]+\\([^)]*\\), ${REWARDS.streak_day.upTo}\\)`),
     );
+    expect(sql("20261212000028_challenge_points.sql")).toMatch(
+      new RegExp(`'challenge_won', ${REWARDS.challenge_won.points}\\b`),
+    );
   });
 
   it("allows the new reasons in the database", () => {
+    // The latest migration that rewrites point_events_reason_check.
     const sql = readFileSync(
-      new URL("../../../supabase/migrations/20261212000027_meetups_streak.sql", import.meta.url),
+      new URL("../../../supabase/migrations/20261212000028_challenge_points.sql", import.meta.url),
       "utf8",
     );
     const check = /add constraint point_events_reason_check\s+check \(reason in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
@@ -77,7 +81,7 @@ describe("REWARDS", () => {
 
   it("pays nothing for opening the app", () => {
     expect(Object.keys(REWARDS)).not.toContain("app_open");
-    expect(Object.keys(REWARDS)).toHaveLength(7);
+    expect(Object.keys(REWARDS)).toHaveLength(8);
   });
 
   it("pays more for meeting up with people and for days in a row", () => {
