@@ -14,7 +14,7 @@ import {
 } from "@/lib/chat";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Card, CardTitle } from "../../_ui/ui";
-import { alertError, primaryButton } from "../../_ui/styles";
+import { alertError } from "../../_ui/styles";
 import { useNow } from "../useNow";
 
 interface Loaded {
@@ -135,7 +135,7 @@ export function ActivityChat() {
       </ul>
 
       {open ? (
-        <form onSubmit={submit} className="mt-4 flex gap-2">
+        <form onSubmit={submit} className="mt-4 flex items-center gap-2">
           <label htmlFor="chat-input" className="sr-only">
             Mesaj pentru grup
           </label>
@@ -146,9 +146,14 @@ export function ActivityChat() {
             maxLength={MAX_MESSAGE_LENGTH}
             placeholder="Scrie în grup…"
             autoComplete="off"
-            className="min-w-0 flex-1 rounded-full border-2 border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-900 outline-none placeholder:text-stone-400 focus:border-ink focus:ring-4 focus:ring-fur/40"
+            className="min-h-11 min-w-0 flex-1 rounded-full border-2 border-stone-200 bg-white px-4 py-2.5 text-base text-stone-900 outline-none placeholder:text-stone-400 focus:border-ink focus:ring-4 focus:ring-fur/40"
           />
-          <button type="submit" disabled={busy || !text.trim()} className={`${primaryButton} w-auto px-5 py-2.5 text-sm`}>
+          {/* Not primaryButton: it is w-full, which squeezed the input to nothing. */}
+          <button
+            type="submit"
+            disabled={busy || !text.trim()}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-ink px-4 text-sm font-bold text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600"
+          >
             {busy ? "Se trimite…" : "Trimite"}
           </button>
         </form>
