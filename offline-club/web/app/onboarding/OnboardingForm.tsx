@@ -7,16 +7,17 @@ import { cn } from "@/lib/utils";
 import { Card } from "../_ui/ui";
 import { alertError, inputClass, primaryButton, secondaryButton } from "../_ui/styles";
 import { Chip, Field, Toggle } from "./controls";
-import { loadOnboarding, saveOnboarding, type Hobby } from "./data";
-import { toggleCategory } from "./questionnaire";
-import { HourStep, LessStep, PhoneStep, WhenStep } from "./QuestionnaireSteps";
+import { loadOnboarding, saveOnboarding, UsernameTakenError, type Hobby } from "./data";
+import { toggleApp } from "./questionnaire";
+import { AppsStep, DEFAULT_FREE_WINDOW, FreeStep, GoalStep, HourStep, WhenStep } from "./QuestionnaireSteps";
 import { SuccessScreen, SummaryCard } from "./Summary";
 import {
   approximate,
   hasErrors,
   maxBirthDate,
   MAX_CITY,
-  MAX_DISPLAY_NAME,
+  MAX_FIRST_NAME,
+  MAX_LAST_NAME,
   toIsoDate,
   validateOnboarding,
   type Gender,
@@ -56,26 +57,35 @@ const STEPS: Step[] = [
   {
     id: "despre",
     title: "Despre tine",
-    fields: ["displayName", "birthDate", "gender"],
-    done: (f) => Boolean(f.displayName.trim() && f.birthDate && f.gender),
+    fields: ["firstName", "lastName", "username", "phone", "birthDate", "gender"],
+    done: (f) =>
+      Boolean(f.firstName.trim() && f.lastName.trim() && f.username.trim() && f.phone.trim() && f.birthDate && f.gender),
   },
   { id: "unde", title: "Unde ești", fields: ["city", "location"], done: (f) => Boolean(f.city.trim()) },
   {
-    id: "telefon",
-    title: "Telefonul tău",
-    description: "Câteva întrebări scurte despre când stai pe telefon, ca să-ți propunem ceva mai bun de făcut atunci.",
-    fields: ["categories"],
-    done: (f) => f.categories.length > 0,
+    id: "aplicatii",
+    title: "Aplicații",
+    description: "Câteva întrebări scurte despre telefon, ca să-ți propunem ceva mai bun de făcut în timpul ăsta.",
+    // categories and wantLess are derived from the apps (toggleApp); their errors show on this step.
+    fields: ["targetApps", "categories", "wantLess"],
+    done: (f) => f.targetApps.length > 0,
+  },
+  { id: "obiectiv", title: "Obiectiv", fields: ["dailyGoalMinutes"], done: (f) => f.dailyGoalMinutes !== null },
+  {
+    id: "timp-liber",
+    title: "Timp liber",
+    fields: ["freeWindows"],
+    done: (f, v) => v && f.freeWindows.length > 0 && f.freeWindows.every((w) => w.days.length > 0),
   },
   {
     id: "cand",
-    title: "Când",
-    description: "Alege intervalul și zilele. Nu trebuie să fie exact, ne ajustăm după datele de pe telefon.",
+    title: "Când stai pe telefon",
+    description:
+      "Când stai de obicei pe aplicațiile alese? Nu trebuie să fie exact, ne ajustăm după datele de pe telefon.",
     fields: ["timeWindows"],
     done: hasAllWindows,
   },
-  { id: "mai-putin", title: "Mai puțin", fields: ["wantLess"], done: (f, v) => f.wantLess.length > 0 || v },
-  { id: "ora", title: "Până la ce oră", fields: ["maxActivityHour"], done: (_f, v) => v },
+  { id: "ora", title: "Ora limită", fields: ["maxActivityHour"], done: (_f, v) => v },
   {
     id: "stil",
     title: "Stil social",
@@ -131,11 +141,12 @@ export function OnboardingForm() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    loadOnboarding(getSupabaseBrowserClient(), userId, fallbackName.slice(0, MAX_DISPLAY_NAME))
+    loadOnboarding(getSupabaseBrowserClient(), userId, fallbackName.slice(0, MAX_FIRST_NAME))
       .then((data) => {
         if (!active) return;
         setHobbies(data.hobbies);
-        setForm(data.initial);
+        const initial = data.initial;
+        setForm(initial.freeWindows.length > 0 ? initial : { ...initial, freeWindows: [DEFAULT_FREE_WINDOW] });
         setSavedGender(data.initial.gender);
         setPhase(data.complete ? "complete" : "form");
       })
@@ -262,8 +273,13 @@ export function OnboardingForm() {
     try {
       await saveOnboarding(getSupabaseBrowserClient(), userId, form);
       setPhase("saved");
-    } catch {
-      setSaveError("Nu am putut salva profilul. Verifică datele și încearcă din nou.");
+    } catch (err) {
+      if (err instanceof UsernameTakenError) {
+        goTo(0);
+        setErrors({ username: err.message });
+      } else {
+        setSaveError("Nu am putut salva profilul. Verifică datele și încearcă din nou.");
+      }
     } finally {
       setSaving(false);
     }
@@ -304,14 +320,52 @@ export function OnboardingForm() {
 
           {current.id === "despre" && (
             <>
-              <Field id="displayName" label="Cum să te vadă ceilalți" error={errors.displayName}>
+              <Field id="firstName" label="Prenume" error={errors.firstName}>
                 <input
-                  id="input-displayName"
+                  id="input-firstName"
                   className={inputClass}
-                  value={form.displayName}
-                  maxLength={MAX_DISPLAY_NAME}
+                  value={form.firstName}
+                  maxLength={MAX_FIRST_NAME}
                   autoComplete="given-name"
-                  onChange={(e) => update("displayName", e.target.value)}
+                  onChange={(e) => update("firstName", e.target.value)}
+                />
+              </Field>
+              <Field id="lastName" label="Nume" hint="Ceilalți văd doar prenumele." error={errors.lastName}>
+                <input
+                  id="input-lastName"
+                  className={inputClass}
+                  value={form.lastName}
+                  maxLength={MAX_LAST_NAME}
+                  autoComplete="family-name"
+                  onChange={(e) => update("lastName", e.target.value)}
+                />
+              </Field>
+              <Field
+                id="username"
+                label="Nume de utilizator"
+                hint="Doar litere mici, cifre, punct și _, 3–20 de caractere."
+                error={errors.username}
+              >
+                <input
+                  id="input-username"
+                  className={inputClass}
+                  value={form.username}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(e) => update("username", e.target.value)}
+                />
+              </Field>
+              <Field id="phone" label="Telefon" hint="Nu îl arătăm nimănui." error={errors.phone}>
+                <input
+                  id="input-phone"
+                  type="tel"
+                  inputMode="tel"
+                  className={inputClass}
+                  value={form.phone}
+                  autoComplete="tel"
+                  placeholder="07xx xxx xxx"
+                  onChange={(e) => update("phone", e.target.value)}
                 />
               </Field>
               <Field
@@ -402,8 +456,16 @@ export function OnboardingForm() {
             </>
           )}
 
-          {current.id === "telefon" && (
-            <PhoneStep form={form} errors={errors} onToggle={(c) => setForm((f) => (f ? toggleCategory(f, c) : f))} />
+          {current.id === "aplicatii" && (
+            <AppsStep form={form} errors={errors} onToggle={(a) => setForm((f) => (f ? toggleApp(f, a) : f))} />
+          )}
+
+          {current.id === "obiectiv" && (
+            <GoalStep form={form} errors={errors} onChange={(m) => update("dailyGoalMinutes", m)} />
+          )}
+
+          {current.id === "timp-liber" && (
+            <FreeStep form={form} errors={errors} onChange={(w) => update("freeWindows", w)} />
           )}
 
           {current.id === "cand" && (
@@ -413,20 +475,6 @@ export function OnboardingForm() {
               onChange={(w) =>
                 setForm((f) =>
                   f ? { ...f, timeWindows: f.timeWindows.map((x) => (x.category === w.category ? w : x)) } : f,
-                )
-              }
-            />
-          )}
-
-          {current.id === "mai-putin" && (
-            <LessStep
-              form={form}
-              errors={errors}
-              onToggle={(c) =>
-                setForm((f) =>
-                  f
-                    ? { ...f, wantLess: f.wantLess.includes(c) ? f.wantLess.filter((x) => x !== c) : [...f.wantLess, c] }
-                    : f,
                 )
               }
             />
@@ -521,7 +569,8 @@ export function OnboardingForm() {
                     De pe telefon primim doar aplicația, categoria ei, ziua, ora și minutele: numele doar pentru primele
                     10 aplicații, restul adunate pe categorii. Niciodată mesaje, conținut sau locație. Răspunsurile la
                     chestionar și datele de pe telefon le vezi doar tu și poți deconecta telefonul sau cere ștergerea
-                    contului oricând.
+                    contului oricând. Păstrăm și numele complet și numărul de telefon: le vezi doar tu și nu le arătăm
+                    niciodată altor oameni.
                   </span>
                 </span>
               </label>

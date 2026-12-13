@@ -6,7 +6,14 @@
  * service-role route is needed. Protected columns are never sent.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isHabitCategory, MAX_ACTIVITY_HOURS, parseTimeWindows, type MaxActivityHour } from "./questionnaire";
+import {
+  DEFAULT_MAX_ACTIVITY_HOUR,
+  isHabitCategory,
+  isMaxActivityHour,
+  isTargetApp,
+  parseFreeWindows,
+  parseTimeWindows,
+} from "./questionnaire";
 import {
   isProfileComplete,
   toAnswersRow,
@@ -24,6 +31,10 @@ export interface Hobby {
 
 interface OwnProfile {
   display_name: string;
+  first_name: string | null;
+  last_name: string | null;
+  username: string | null;
+  phone: string | null;
   birth_date: string | null;
   gender: Gender | null;
   city: string | null;
@@ -39,6 +50,23 @@ interface OwnAnswers {
   categories: string[] | null;
   time_windows: unknown;
   want_less: string[] | null;
+  target_apps: string[] | null;
+  daily_goal_minutes: number | null;
+  free_windows: unknown;
+}
+
+/** Thrown by saveOnboarding when the username belongs to someone else; show it on the username field. */
+export class UsernameTakenError extends Error {
+  readonly field = "username" as const;
+  constructor() {
+    super("Numele de utilizator e deja luat.");
+    this.name = "UsernameTakenError";
+  }
+}
+
+/** 23505 = unique_violation; the username index is the only unique key the form can hit on profiles. */
+function isUsernameTaken(error: { code?: string; message?: string; details?: string }): boolean {
+  return error.code === "23505" && /username/.test(`${error.message ?? ""} ${error.details ?? ""}`);
 }
 
 export interface OnboardingData {
@@ -46,6 +74,12 @@ export interface OnboardingData {
   /** Form values prefilled from the saved profile (or defaults). */
   initial: OnboardingInput;
   complete: boolean;
+}
+
+/** "Ion Popescu" -> ["Ion", "Popescu"]: only the first name is shown to others, so a full name must not land in it. */
+export function splitName(full: string): [string, string] {
+  const [first = "", ...rest] = full.trim().split(/\s+/);
+  return [first, rest.join(" ")];
 }
 
 export async function loadOnboarding(
@@ -58,14 +92,14 @@ export async function loadOnboarding(
     supabase
       .from("profiles")
       .select(
-        "display_name, birth_date, gender, city, lat, lng, social_style, same_gender_only, share_habits, max_activity_hour",
+        "display_name, first_name, last_name, username, phone, birth_date, gender, city, lat, lng, social_style, same_gender_only, share_habits, max_activity_hour",
       )
       .eq("id", userId)
       .maybeSingle<OwnProfile>(),
     supabase.from("user_hobbies").select("hobby_id").eq("user_id", userId),
     supabase
       .from("onboarding_answers")
-      .select("categories, time_windows, want_less")
+      .select("categories, time_windows, want_less, target_apps, daily_goal_minutes, free_windows")
       .eq("user_id", userId)
       .maybeSingle<OwnAnswers>(),
   ]);
@@ -81,13 +115,16 @@ export async function loadOnboarding(
   const categories = (a?.categories ?? []).filter(isHabitCategory);
   // Profiles from before the questionnaire existed go through the form once more.
   const complete = profileComplete && categories.length > 0;
-  const maxHour = MAX_ACTIVITY_HOURS.find((h) => h === p?.max_activity_hour) ?? 22;
+  const maxHour = isMaxActivityHour(p?.max_activity_hour) ? p.max_activity_hour : DEFAULT_MAX_ACTIVITY_HOUR;
 
   return {
     hobbies: (hobbiesRes.data ?? []) as Hobby[],
     complete,
     initial: {
-      displayName: p?.display_name ?? fallbackName,
+      firstName: p?.first_name ?? splitName(p?.display_name ?? fallbackName)[0],
+      lastName: p?.last_name ?? (p?.first_name ? "" : splitName(p?.display_name ?? fallbackName)[1]),
+      username: p?.username ?? "",
+      phone: p?.phone ?? "",
       birthDate: p?.birth_date ?? "",
       gender: p?.gender ?? "",
       city: p?.city ?? "",
@@ -99,20 +136,26 @@ export async function loadOnboarding(
       shareHabits: p?.share_habits ?? false,
       // Consent is not stored; a complete profile means it was already given.
       gdprConsent: profileComplete,
-      maxActivityHour: maxHour as MaxActivityHour,
+      maxActivityHour: maxHour,
       categories,
       timeWindows: parseTimeWindows(a?.time_windows).filter((w) => categories.includes(w.category)),
       wantLess: (a?.want_less ?? []).filter(isHabitCategory).filter((c) => categories.includes(c)),
+      targetApps: (a?.target_apps ?? []).filter(isTargetApp),
+      dailyGoalMinutes: a?.daily_goal_minutes ?? null,
+      freeWindows: parseFreeWindows(a?.free_windows),
     },
   };
 }
 
-/** Upserts the own profile row and questionnaire answers, then makes user_hobbies match the selection. */
+/**
+ * Upserts the own profile row and questionnaire answers, then makes user_hobbies match the selection.
+ * Throws UsernameTakenError when the username is taken.
+ */
 export async function saveOnboarding(supabase: SupabaseClient, userId: string, input: OnboardingInput): Promise<void> {
   const { error: profileError } = await supabase
     .from("profiles")
     .upsert(toProfileRow(userId, input), { onConflict: "id" });
-  if (profileError) throw profileError;
+  if (profileError) throw isUsernameTaken(profileError) ? new UsernameTakenError() : profileError;
 
   const { error: answersError } = await supabase
     .from("onboarding_answers")

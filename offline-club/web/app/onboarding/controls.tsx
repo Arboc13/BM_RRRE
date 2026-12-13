@@ -82,7 +82,7 @@ export function Chip({
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full border font-medium transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0",
+        "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border font-medium transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0",
         focusRing,
         size === "sm" && "min-w-11 px-3 py-1.5 text-sm",
         size === "md" && "px-4 py-2 text-sm",
