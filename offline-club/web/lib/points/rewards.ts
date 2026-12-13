@@ -29,6 +29,19 @@ export const REWARDS = {
     label: "Mai puțin timp pe telefon decât săptămâna trecută",
     note: "privat, din datele telefonului",
   },
+  // OC75: supabase/migrations/20261212000027_meetups_streak.sql
+  met_up: {
+    points: 5,
+    label: "Te-ai văzut cu cineva la o activitate verificată",
+    note: "pentru fiecare om de acolo, și prietenii vechi; maximum 5 oameni pe activitate",
+  },
+  streak_day: {
+    points: 5,
+    /** The most one day of the streak pays: +5 on day 1, +10 on day 2, ..., +25 from day 5 on. */
+    upTo: 25,
+    label: "Zile la rând cu o ieșire",
+    note: "+5 în prima zi, +10 în a doua, până la +25 pe zi",
+  },
 } as const;
 
 export type PointReason = keyof typeof REWARDS;
@@ -43,7 +56,10 @@ export interface PointEvent {
   /** A PointReason; kept as string so rows added by later migrations still load. */
   reason: string;
   amount: number;
-  /** Activity id, the other person's id, "<activity>:<from user>" or an ISO week ("2026-W50"). */
+  /**
+   * Activity id, the other person's id, "<activity>:<user>" (impressions, met_up), an ISO week
+   * ("2026-W50") or a day ("2026-12-13", streak_day).
+   */
   ref: string;
   activity_id: string | null;
   created_at: string;

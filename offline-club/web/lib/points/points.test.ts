@@ -2,9 +2,15 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   REWARDS,
+  dayKey,
   describeEvent,
+  formatDay,
   formatWeek,
   isoWeek,
+  metUpPerson,
+  parseDay,
+  streakDays,
+  streakLengths,
   streakWeeks,
   summarizePoints,
   weekStart,
@@ -31,16 +37,102 @@ describe("REWARDS", () => {
     expect(REWARDS.screen_time_drop.points).toBe(15);
   });
 
-  it("matches the amounts the migration awards", () => {
-    const sql = readFileSync(new URL("../../../supabase/migrations/20261212000014_points.sql", import.meta.url), "utf8");
-    for (const [reason, r] of Object.entries(REWARDS)) {
-      expect(sql, reason).toMatch(new RegExp(`'${reason}', ${r.points}\\b`));
+  it("matches the amounts the migrations award", () => {
+    const sql = (file: string) =>
+      readFileSync(new URL(`../../../supabase/migrations/${file}`, import.meta.url), "utf8");
+    const oc49 = sql("20261212000014_points.sql");
+    const oc75 = sql("20261212000027_meetups_streak.sql");
+    for (const reason of ["verified_activity", "first_meeting", "impression_received", "offline_week", "screen_time_drop"] as const) {
+      expect(oc49, reason).toMatch(new RegExp(`'${reason}', ${REWARDS[reason].points}\\b`));
     }
+    expect(oc75).toMatch(new RegExp(`'met_up', ${REWARDS.met_up.points}\\b`));
+    expect(oc75).toMatch(
+      new RegExp(`'streak_day', least\\(${REWARDS.streak_day.points} \\* [\\w.]+\\([^)]*\\), ${REWARDS.streak_day.upTo}\\)`),
+    );
+  });
+
+  it("allows the new reasons in the database", () => {
+    const sql = readFileSync(
+      new URL("../../../supabase/migrations/20261212000027_meetups_streak.sql", import.meta.url),
+      "utf8",
+    );
+    const check = /add constraint point_events_reason_check\s+check \(reason in \(([^)]*)\)\)/.exec(sql)?.[1] ?? "";
+    for (const reason of Object.keys(REWARDS)) expect(check, reason).toContain(`'${reason}'`);
+    expect(check).toContain("'shop_purchase'");
   });
 
   it("pays nothing for opening the app", () => {
     expect(Object.keys(REWARDS)).not.toContain("app_open");
-    expect(Object.keys(REWARDS)).toHaveLength(5);
+    expect(Object.keys(REWARDS)).toHaveLength(7);
+  });
+
+  it("pays more for meeting up with people and for days in a row", () => {
+    expect(REWARDS.met_up.points).toBe(5);
+    expect(REWARDS.streak_day.points).toBe(5);
+    expect(REWARDS.streak_day.upTo).toBe(25);
+  });
+});
+
+describe("day keys", () => {
+  it("formats a local day like the database (YYYY-MM-DD)", () => {
+    expect(dayKey(new Date(2026, 11, 13, 23, 59))).toBe("2026-12-13");
+    expect(dayKey(new Date(2027, 0, 1))).toBe("2027-01-01");
+  });
+
+  it("parses only real days", () => {
+    const d = parseDay("2026-12-13");
+    expect(d && [d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 11, 13]);
+    expect(parseDay("2026-02-30")).toBeNull();
+    expect(parseDay("2026-W50")).toBeNull();
+    expect(parseDay("junk")).toBeNull();
+  });
+
+  it("formats a day in Romanian", () => {
+    expect(formatDay("2026-12-13")).toBe("13 dec.");
+    expect(formatDay("2026-05-01")).toBe("1 mai");
+    expect(formatDay("junk")).toBe("junk");
+  });
+});
+
+describe("streakDays", () => {
+  const today = new Date(2026, 11, 13, 18, 30); // Sunday
+
+  it("counts consecutive days up to today", () => {
+    expect(streakDays(["2026-12-13", "2026-12-12", "2026-12-11", "2026-12-09"], today)).toBe(3);
+  });
+
+  it("keeps yesterday's streak alive until today is over", () => {
+    expect(streakDays(["2026-12-12", "2026-12-11"], today)).toBe(2);
+  });
+
+  it("is 0 when the last outing was two days ago or never", () => {
+    expect(streakDays(["2026-12-11", "2026-12-10"], today)).toBe(0);
+    expect(streakDays([], today)).toBe(0);
+  });
+
+  it("crosses months and years", () => {
+    expect(streakDays(["2027-01-01", "2026-12-31", "2026-12-30"], new Date(2027, 0, 1))).toBe(3);
+    expect(streakDays(["2026-03-01", "2026-02-28"], new Date(2026, 2, 1))).toBe(2);
+  });
+
+  it("ignores duplicates and junk refs", () => {
+    expect(streakDays(["2026-12-13", "2026-12-13", "junk", "2026-12-12"], today)).toBe(2);
+  });
+});
+
+describe("streakLengths", () => {
+  it("gives each day the length of the run it closes", () => {
+    expect(streakLengths(["2026-12-13", "2026-12-09", "2026-12-11", "2026-12-12", "2026-12-08"])).toEqual({
+      "2026-12-08": 1,
+      "2026-12-09": 2,
+      "2026-12-11": 1,
+      "2026-12-12": 2,
+      "2026-12-13": 3,
+    });
+  });
+
+  it("is empty with no days", () => {
+    expect(streakLengths([])).toEqual({});
   });
 });
 
@@ -134,6 +226,43 @@ describe("summarizePoints", () => {
     const s = summarizePoints([], new Date(2026, 11, 12));
     expect(s.balance).toBe(0);
     expect(s.streakWeeks).toBe(0);
+    expect(s).toMatchObject({ streakDays: 0, bestStreakDays: 0, outingToday: false, meetups: 0 });
+  });
+
+  it("counts meetups and the streak of days, with the record", () => {
+    const day = (ref: string, amount: number) => ev({ reason: "streak_day", amount, ref });
+    const s = summarizePoints(
+      [
+        ev({ reason: "met_up", amount: 5, ref: "a1:u2" }),
+        ev({ reason: "met_up", amount: 5, ref: "a1:u3" }),
+        ev({ reason: "met_up", amount: 5, ref: "a2:u2" }),
+        ev({ reason: "first_meeting", amount: 10, ref: "u2" }),
+        day("2026-12-01", 5),
+        day("2026-12-02", 10),
+        day("2026-12-03", 15),
+        day("2026-12-11", 5),
+        day("2026-12-12", 10),
+      ],
+      new Date(2026, 11, 13),
+    );
+    expect(s.byReason.met_up).toEqual({ count: 3, points: 15 });
+    expect(s.byReason.streak_day).toEqual({ count: 5, points: 45 });
+    expect(s.balance).toBe(15 + 10 + 45);
+    expect(s).toMatchObject({ meetups: 3, peopleMet: 1, streakDays: 2, bestStreakDays: 3, outingToday: false });
+  });
+
+  it("knows when today already has an outing", () => {
+    const s = summarizePoints([ev({ reason: "streak_day", amount: 5, ref: "2026-12-13" })], new Date(2026, 11, 13, 21));
+    expect(s).toMatchObject({ streakDays: 1, bestStreakDays: 1, outingToday: true });
+  });
+});
+
+describe("metUpPerson", () => {
+  it("takes the person out of '<activity>:<person>'", () => {
+    expect(metUpPerson("a1:u2")).toBe("u2");
+    expect(metUpPerson("a1")).toBeUndefined();
+    expect(metUpPerson("a1:")).toBeUndefined();
+    expect(metUpPerson(":u2")).toBeUndefined();
   });
 });
 
@@ -173,6 +302,29 @@ describe("describeEvent", () => {
       detail: "Căciulă",
     });
     expect(describeEvent(e, ctx).detail).toBeUndefined();
+  });
+
+  it("names the person and the activity for a meetup", () => {
+    expect(describeEvent(ev({ reason: "met_up", amount: 5, ref: "a1:u2" }), ctx)).toEqual({
+      title: "Te-ai văzut cu Diana",
+      detail: "Board games la Ludic",
+    });
+    expect(describeEvent(ev({ reason: "met_up", amount: 5, ref: "a1:hidden" }), ctx).title).toBe("Te-ai văzut cu cineva");
+  });
+
+  it("says which day of the streak it was", () => {
+    const streaks = { "2026-12-12": 1, "2026-12-13": 2 };
+    expect(describeEvent(ev({ reason: "streak_day", amount: 10, ref: "2026-12-13" }), { ...ctx, streaks })).toEqual({
+      title: "Ziua 2 la rând cu o ieșire",
+      detail: "Board games la Ludic",
+    });
+    expect(
+      describeEvent(ev({ reason: "streak_day", amount: 10, ref: "2026-12-13", activity_id: "zz" }), { ...ctx, streaks }).detail,
+    ).toBe("13 dec.");
+    expect(describeEvent(ev({ reason: "streak_day", amount: 5, ref: "2026-12-12" }), { ...ctx, streaks }).title).toBe(
+      "Zi cu o ieșire, începe streak-ul",
+    );
+    expect(describeEvent(ev({ reason: "streak_day", amount: 5, ref: "2026-12-12" }), ctx).title).toBe("Zi cu o ieșire");
   });
 
   it("does not crash on a reason it does not know", () => {

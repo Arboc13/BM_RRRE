@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { PointsContext } from "./logic";
+import { metUpPerson, streakLengths, type PointsContext } from "./logic";
 import type { PointEvent } from "./rewards";
 
 export interface PointsData extends PointsContext {
@@ -24,7 +24,15 @@ export async function loadPoints(supabase: SupabaseClient): Promise<PointsData> 
   const events = (data ?? []) as PointEvent[];
 
   const activityIds = [...new Set(events.flatMap((e) => (e.activity_id ? [e.activity_id] : [])))];
-  const personIds = [...new Set(events.filter((e) => e.reason === "first_meeting").map((e) => e.ref))];
+  const personIds = [
+    ...new Set(
+      events.flatMap((e) => {
+        if (e.reason === "first_meeting") return [e.ref];
+        const person = e.reason === "met_up" ? metUpPerson(e.ref) : undefined;
+        return person ? [person] : [];
+      }),
+    ),
+  ];
   const itemIds = [...new Set(events.filter((e) => e.reason === "shop_purchase").map((e) => e.ref))];
   const [activities, people, shopItems] = await Promise.all([
     activityIds.length
@@ -46,5 +54,7 @@ export async function loadPoints(supabase: SupabaseClient): Promise<PointsData> 
   const items: Record<string, string> = {};
   for (const i of (shopItems.data ?? []) as { id: string; name: string }[]) items[i.id] = i.name;
 
-  return { events, titles, names, items };
+  const streaks = streakLengths(events.filter((e) => e.reason === "streak_day").map((e) => e.ref));
+
+  return { events, titles, names, items, streaks };
 }

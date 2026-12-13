@@ -1,8 +1,9 @@
-/** Pure helpers for the points card: weeks, streak, balance and history labels. */
+/** Pure helpers for the points card: weeks, streaks, balance and history labels. */
 import { POINT_REASONS, isPointReason, type PointEvent, type PointReason } from "./rewards";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_RE = /^(\d{4})-W(\d{2})$/;
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MONTHS = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."];
 
 /** ISO week of a local calendar day, as the database writes it: "2026-W50". */
@@ -58,6 +59,57 @@ export function streakWeeks(weeks: readonly string[], today: Date): number {
   return n;
 }
 
+/** A local calendar day as the database writes it for streak_day: "2026-12-13". */
+export function dayKey(date: Date): string {
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${m}-${d}`;
+}
+
+/** Local midnight of a day "2026-12-13", or null if it is not a real day. */
+export function parseDay(ref: string): Date | null {
+  const m = DAY_RE.exec(ref);
+  if (!m) return null;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return dayKey(date) === ref ? date : null;
+}
+
+/** "13 dec.". Anything that is not a day is returned as is. */
+export function formatDay(ref: string): string {
+  const d = parseDay(ref);
+  return d ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : ref;
+}
+
+function dayBefore(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
+}
+
+/**
+ * Days in a row with at least one verified outing (OC75). Today counts if it already has one;
+ * if not, yesterday's streak is still alive until today is over.
+ */
+export function streakDays(days: readonly string[], today: Date): number {
+  const set = new Set(days);
+  let d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!set.has(dayKey(d))) d = dayBefore(d);
+  let n = 0;
+  while (set.has(dayKey(d))) {
+    n++;
+    d = dayBefore(d);
+  }
+  return n;
+}
+
+/** For every day with an outing, how many days in a row it closes: { "2026-12-13": 3, ... }. */
+export function streakLengths(days: readonly string[]): Record<string, number> {
+  const sorted = [...new Set(days)].filter((ref) => parseDay(ref)).sort();
+  const out: Record<string, number> = {};
+  for (const ref of sorted) {
+    out[ref] = (out[dayKey(dayBefore(parseDay(ref)!))] ?? 0) + 1;
+  }
+  return out;
+}
+
 export interface PointsSummary {
   balance: number;
   /** Everything ever earned (positive amounts). */
@@ -66,7 +118,16 @@ export interface PointsSummary {
   spent: number;
   byReason: Record<PointReason, { count: number; points: number }>;
   streakWeeks: number;
+  /** Days in a row with a verified outing, up to today or yesterday (OC75). */
+  streakDays: number;
+  /** The longest run of days in a row ever. */
+  bestStreakDays: number;
+  /** Today already has a verified outing, so the streak is safe for today. */
+  outingToday: boolean;
+  /** People met for the first time. */
   peopleMet: number;
+  /** Times you met up with someone at a verified activity, old friends included (OC75). */
+  meetups: number;
 }
 
 export function summarizePoints(events: readonly PointEvent[], today: Date): PointsSummary {
@@ -84,7 +145,25 @@ export function summarizePoints(events: readonly PointEvent[], today: Date): Poi
     }
   }
   const weeks = events.filter((e) => e.reason === "offline_week").map((e) => e.ref);
-  return { balance, earned, spent, byReason, streakWeeks: streakWeeks(weeks, today), peopleMet: byReason.first_meeting.count };
+  const days = events.filter((e) => e.reason === "streak_day").map((e) => e.ref);
+  return {
+    balance,
+    earned,
+    spent,
+    byReason,
+    streakWeeks: streakWeeks(weeks, today),
+    streakDays: streakDays(days, today),
+    bestStreakDays: Math.max(0, ...Object.values(streakLengths(days))),
+    outingToday: days.includes(dayKey(today)),
+    peopleMet: byReason.first_meeting.count,
+    meetups: byReason.met_up.count,
+  };
+}
+
+/** The other person in a met_up ref "<activity id>:<person id>". */
+export function metUpPerson(ref: string): string | undefined {
+  const i = ref.indexOf(":");
+  return i > 0 ? ref.slice(i + 1) || undefined : undefined;
 }
 
 export interface PointsContext {
@@ -94,6 +173,8 @@ export interface PointsContext {
   names: Readonly<Record<string, string>>;
   /** Hamster shop item names by id, for purchases. */
   items?: Readonly<Record<string, string>>;
+  /** Days in a row each streak_day closes (streakLengths), for "Ziua 3 la rând". */
+  streaks?: Readonly<Record<string, number>>;
 }
 
 /** One line of the history: what happened, and where or with whom when we know it. */
@@ -112,6 +193,18 @@ export function describeEvent(e: PointEvent, ctx: PointsContext): { title: strin
       return { title: "Mai puțin timp pe telefon", detail: `${formatWeek(e.ref)}, față de săptămâna dinainte` };
     case "shop_purchase":
       return { title: "Cumpărat din magazin", detail: ctx.items?.[e.ref] };
+    case "met_up": {
+      const person = metUpPerson(e.ref);
+      const name = person ? ctx.names[person] : undefined;
+      return { title: name ? `Te-ai văzut cu ${name}` : "Te-ai văzut cu cineva", detail: activity };
+    }
+    case "streak_day": {
+      const n = ctx.streaks?.[e.ref];
+      const title =
+        n === undefined ? "Zi cu o ieșire" : n > 1 ? `Ziua ${n} la rând cu o ieșire` : "Zi cu o ieșire, începe streak-ul";
+      // The card already shows the date; say where you went, or the day if the activity is hidden.
+      return { title, detail: activity ?? formatDay(e.ref) };
+    }
     default:
       return { title: "Bănuți" };
   }
