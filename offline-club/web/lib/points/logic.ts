@@ -1,5 +1,5 @@
 /** Pure helpers for the points card: weeks, streaks, balance and history labels. */
-import { POINT_REASONS, isPointReason, type PointEvent, type PointReason } from "./rewards";
+import { POINT_REASONS, REWARDS, isPointReason, type PointEvent, type PointReason } from "./rewards";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_RE = /^(\d{4})-W(\d{2})$/;
@@ -110,6 +110,62 @@ export function streakLengths(days: readonly string[]): Record<string, number> {
   return out;
 }
 
+/** What one day of the streak pays, as streak_day in migration 0027: +2, +4, ... at most +10. */
+export function streakBonus(day: number): number {
+  return Math.min(REWARDS.streak_day.points * Math.max(1, day), REWARDS.streak_day.upTo);
+}
+
+/** Streak goals worth celebrating; after the last one, every 100 days. */
+export const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100] as const;
+
+/** The next streak goal and how many days are left to it. */
+export function nextMilestone(streak: number): { target: number; left: number } {
+  const target = STREAK_MILESTONES.find((m) => m > streak) ?? (Math.floor(streak / 100) + 1) * 100;
+  return { target, left: target - streak };
+}
+
+/** The streak is exactly on a goal. */
+export function isMilestone(streak: number): boolean {
+  return (STREAK_MILESTONES as readonly number[]).includes(streak) || (streak > 100 && streak % 100 === 0);
+}
+
+const WEEKDAYS = ["D", "L", "Ma", "Mi", "J", "V", "S"]; // getDay(): Sunday = 0
+
+/** One day of the paw trail: the last days, oldest first, today last. */
+export interface TrailDay {
+  key: string;
+  /** Romanian initial of the weekday: L, Ma, Mi, J, V, S, D. */
+  weekday: string;
+  out: boolean;
+  isToday: boolean;
+  /** This day and the one before it both had an outing: draw the chain between them. */
+  joined: boolean;
+}
+
+export function streakTrail(days: readonly string[], today: Date, length = 7): TrailDay[] {
+  const set = new Set(days);
+  const trail: TrailDay[] = [];
+  for (let i = length - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const key = dayKey(d);
+    const out = set.has(key);
+    trail.push({ key, weekday: WEEKDAYS[d.getDay()], out, isToday: i === 0, joined: out && set.has(dayKey(dayBefore(d))) });
+  }
+  return trail;
+}
+
+/** The noun after a number, as Romanian wants it: 1 zi, 5 zile, 20 de zile, 101 zile. */
+export function roPlural(n: number, one: string, many: string): string {
+  if (n === 1) return one;
+  const r = n % 100;
+  return n > 0 && (r === 0 || r >= 20) ? `de ${many}` : many;
+}
+
+/** "zi", "zile" or "de zile" after a number. */
+export function daysWord(n: number): string {
+  return roPlural(n, "zi", "zile");
+}
+
 export interface PointsSummary {
   balance: number;
   /** Everything ever earned (positive amounts). */
@@ -124,6 +180,8 @@ export interface PointsSummary {
   bestStreakDays: number;
   /** Today already has a verified outing, so the streak is safe for today. */
   outingToday: boolean;
+  /** The last 7 days, oldest first, for the paw trail. */
+  trail: TrailDay[];
   /** People met for the first time. */
   peopleMet: number;
   /** Times you met up with someone at a verified activity, old friends included (OC75). */
@@ -155,6 +213,7 @@ export function summarizePoints(events: readonly PointEvent[], today: Date): Poi
     streakDays: streakDays(days, today),
     bestStreakDays: Math.max(0, ...Object.values(streakLengths(days))),
     outingToday: days.includes(dayKey(today)),
+    trail: streakTrail(days, today),
     peopleMet: byReason.first_meeting.count,
     meetups: byReason.met_up.count,
   };

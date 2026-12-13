@@ -6,14 +6,20 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   POINT_REASONS,
   REWARDS,
+  daysWord,
   describeEvent,
+  isMilestone,
   loadPoints,
+  nextMilestone,
+  roPlural,
+  streakBonus,
   summarizePoints,
   type PointsData,
   type PointsSummary,
+  type TrailDay,
 } from "@/lib/points";
-import { Card, CardTitle } from "../_ui/ui";
-import { PeopleIcon } from "../_ui/icons";
+import { Card, CardTitle, Confetti } from "../_ui/ui";
+import { PeopleIcon, TrophyIcon } from "../_ui/icons";
 import { useCountUp } from "./parts";
 
 /** A bănuț: a small coin in the hamster's colours. Sized by its class (1em by default). */
@@ -43,41 +49,172 @@ function Flame({ className = "h-[1em] w-[1em]", lit = true }: { className?: stri
   );
 }
 
-/** Days in a row with an outing (and the record), and how often you met up with people (OC75). */
-function StreakAndMeetups({ summary }: { summary: PointsSummary }) {
-  const { streakDays: days, bestStreakDays: best, outingToday, meetups, peopleMet } = summary;
-  const hint =
-    days === 0
-      ? "Mergi la o activitate și confirmă cu codul ca să pornești un streak."
-      : outingToday
-        ? "Ai ieșit și azi, streak-ul e în siguranță."
-        : "Ieși și azi ca să nu pierzi streak-ul.";
+/** A hamster paw print: one pad and four toes. Takes the text colour. */
+function Paw({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className={`shrink-0 ${className}`} fill="currentColor">
+      <ellipse cx="12" cy="15.5" rx="5" ry="4.2" />
+      <circle cx="6.2" cy="9.6" r="1.9" />
+      <circle cx="9.7" cy="6.4" r="2" />
+      <circle cx="14.3" cy="6.4" r="2" />
+      <circle cx="17.8" cy="9.6" r="1.9" />
+    </svg>
+  );
+}
+
+/** One day of the paw trail: a paw if you went out, a dashed ring for today if not yet, else empty. */
+function TrailStep({ day, first }: { day: TrailDay; first: boolean }) {
+  const label = day.out ? "ai ieșit" : day.isToday ? "încă nu ai ieșit" : "fără ieșire";
+  return (
+    <li className="flex flex-col items-center gap-1">
+      <span className={`text-[11px] font-semibold ${day.isToday ? "text-ink" : "text-stone-400"}`}>
+        {day.isToday ? "Azi" : day.weekday}
+      </span>
+      <span className="relative flex h-9 w-full items-center justify-center">
+        {day.joined && (
+          // The chain to the day before; on the first day only a stub, for the streak before it.
+          <span
+            aria-hidden
+            className={`absolute right-1/2 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-fur/70 ${first ? "w-1/2" : "w-full"}`}
+          />
+        )}
+        {day.out ? (
+          <span
+            key={`${day.key}-out`}
+            className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-outline bg-fur text-outline ${day.isToday ? "oc-pop" : ""}`}
+          >
+            <Paw />
+          </span>
+        ) : day.isToday ? (
+          <span className="oc-pulse relative h-8 w-8 rounded-full border-2 border-dashed border-fur bg-white" />
+        ) : (
+          <span className="relative h-8 w-8 rounded-full bg-white/80" />
+        )}
+      </span>
+      <span className="sr-only">
+        {day.isToday ? "azi" : day.key}: {label}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The streak of days in a row with an outing (OC75): flame and count, what tomorrow pays, the
+ * last 7 days as a paw trail, the next goal and the record. Confetti on the day you reach a goal.
+ */
+function StreakPanel({ summary }: { summary: PointsSummary }) {
+  const { streakDays: days, bestStreakDays: best, outingToday, trail } = summary;
+  const next = days + 1;
+  const goal = nextMilestone(days);
+  const progress = (days / goal.target) * 100;
+  const celebrate = outingToday && isMilestone(days);
+  const upTo = REWARDS.streak_day.upTo;
+  const message = outingToday
+    ? `Ai ieșit azi. Mâine e ziua ${next}: +${streakBonus(next)} bănuți.`
+    : days > 0
+      ? `Ieși azi și ajungi la ${next} ${daysWord(next)} (+${streakBonus(next)} bănuți). Dacă sari peste azi, o iei de la zero.`
+      : best > 0
+        ? `Pornește un streak nou: +${streakBonus(1)} bănuți în prima zi, apoi tot mai mult, până la +${upTo} pe zi.`
+        : `Mergi la o activitate și confirmă cu codul: așa pornești un streak. +${streakBonus(1)} în prima zi, până la +${upTo} pe zi.`;
 
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Streak și întâlniri">
-      <div className={`rounded-2xl p-3 ${days > 0 ? "bg-butter/60" : "bg-stone-100"}`}>
-        <p className="flex items-center gap-1.5">
-          <Flame className="h-6 w-6" lit={days > 0} />
-          <span className="text-2xl font-bold tabular-nums">{days}</span>
-          <span className="text-xs font-medium text-stone-600">{days === 1 ? "zi la rând" : "zile la rând"}</span>
-        </p>
-        <p className="mt-1 text-xs text-stone-600">{hint}</p>
-        {best > days && (
-          <p className="mt-0.5 text-xs text-stone-500">Recordul tău: {best === 1 ? "o zi" : `${best} zile`}</p>
-        )}
+    <div
+      role="group"
+      aria-label="Zile la rând cu o ieșire"
+      className={`relative mt-3 overflow-hidden rounded-2xl p-4 ${outingToday ? "bg-butter/60" : "bg-stone-100"}`}
+    >
+      {celebrate && <Confetti key={`confetti-${days}`} pieces={24} />}
+      <div className="flex items-center gap-3">
+        <span key={`flame-${days}-${outingToday}`} className={outingToday ? "oc-pop" : ""}>
+          <Flame className="h-12 w-12" lit={outingToday} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-baseline gap-1.5">
+            <span className="text-4xl font-bold leading-none tabular-nums">{days}</span>
+            <span className="text-sm font-semibold text-stone-600">{daysWord(days)} la rând</span>
+          </p>
+        </div>
+        {outingToday ? (
+          <span className="shrink-0 rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">✓ Bifat azi</span>
+        ) : days > 0 ? (
+          <span className="shrink-0 rounded-full bg-blush/70 px-2.5 py-1 text-xs font-bold text-outline">Ieși azi</span>
+        ) : null}
       </div>
-      <div className="rounded-2xl bg-mint/50 p-3">
-        <p className="flex items-center gap-1.5">
-          <PeopleIcon className="h-5 w-5 text-ink" aria-hidden />
-          <span className="text-2xl font-bold tabular-nums">{meetups}</span>
-          <span className="text-xs font-medium text-stone-600">{meetups === 1 ? "întâlnire" : "întâlniri"}</span>
+      <p className="mt-2 text-xs text-stone-700">{message}</p>
+
+      {celebrate && (
+        <p className="oc-pop mt-3 rounded-xl bg-white px-3 py-2 text-center text-sm font-bold">
+          Prag atins: {days} {daysWord(days)} la rând!
         </p>
-        <p className="mt-1 text-xs text-stone-600">
-          +{REWARDS.met_up.points} pentru fiecare om cu care te vezi
-          {peopleMet > 0 && `, ${peopleMet === 1 ? "un om nou" : `${peopleMet} oameni noi`} până acum`}.
+      )}
+
+      <ol className="mt-3 grid grid-cols-7" aria-label="Ultimele 7 zile">
+        {trail.map((d, i) => (
+          <TrailStep key={d.key} day={d} first={i === 0} />
+        ))}
+      </ol>
+
+      <div className="mt-3">
+        <p className="flex justify-between gap-2 text-xs">
+          <span className="font-semibold">
+            Următorul prag: {goal.target} {daysWord(goal.target)}
+          </span>
+          <span className="text-stone-500">
+            încă {goal.left} {daysWord(goal.left)}
+          </span>
         </p>
+        <div
+          className="mt-1 h-2 overflow-hidden rounded-full bg-white"
+          role="progressbar"
+          aria-label="Până la următorul prag"
+          aria-valuemin={0}
+          aria-valuemax={goal.target}
+          aria-valuenow={days}
+        >
+          <div key={`bar-${days}`} className="oc-grow-x h-full rounded-full bg-fur" style={{ width: `${progress}%` }} />
+        </div>
       </div>
+
+      {best > 0 && (
+        <p className="mt-2 flex items-center gap-1 text-xs text-stone-500">
+          <TrophyIcon className="h-3.5 w-3.5" aria-hidden />
+          Recordul tău: {best} {daysWord(best)}
+          {best === days && days > 1 && " — chiar streak-ul de acum"}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** How often you met up with people, and how many of them were new (OC75). */
+function MeetupsRow({ summary }: { summary: PointsSummary }) {
+  const { meetups, peopleMet } = summary;
+  return (
+    <div className="mt-2 flex items-center gap-3 rounded-2xl bg-mint/50 px-4 py-3">
+      <PeopleIcon className="h-6 w-6 shrink-0 text-ink" aria-hidden />
+      <p className="min-w-0 flex-1 text-sm">
+        <span className="font-bold tabular-nums">{meetups}</span> {roPlural(meetups, "întâlnire", "întâlniri")}
+        {peopleMet > 0 && (
+          <span className="text-stone-600">
+            {" "}
+            · {peopleMet === 1 ? "un om nou" : `${peopleMet} ${roPlural(peopleMet, "om nou", "oameni noi")}`}
+          </span>
+        )}
+        <span className="block text-xs text-stone-600">
+          +{REWARDS.met_up.points} pentru fiecare om cu care te vezi, +{REWARDS.first_meeting.points} în plus pentru
+          cineva nou
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function StreakAndMeetups({ summary }: { summary: PointsSummary }) {
+  return (
+    <>
+      <StreakPanel summary={summary} />
+      <MeetupsRow summary={summary} />
+    </>
   );
 }
 

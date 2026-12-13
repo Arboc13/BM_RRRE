@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   REWARDS,
   dayKey,
+  daysWord,
   describeEvent,
+  isMilestone,
+  nextMilestone,
+  roPlural,
+  streakBonus,
+  streakTrail,
   formatDay,
   formatWeek,
   isoWeek,
@@ -141,6 +147,71 @@ describe("streakLengths", () => {
 
   it("is empty with no days", () => {
     expect(streakLengths([])).toEqual({});
+  });
+});
+
+describe("streakBonus", () => {
+  it("pays like streak_day in the migration: +2 a day in a row, at most +10", () => {
+    expect([1, 2, 3, 4, 5, 6, 40].map(streakBonus)).toEqual([2, 4, 6, 8, 10, 10, 10]);
+    expect(streakBonus(0)).toBe(2);
+  });
+});
+
+describe("streak milestones", () => {
+  it("finds the next goal and the days left to it", () => {
+    expect(nextMilestone(0)).toEqual({ target: 3, left: 3 });
+    expect(nextMilestone(2)).toEqual({ target: 3, left: 1 });
+    expect(nextMilestone(3)).toEqual({ target: 7, left: 4 });
+    expect(nextMilestone(13)).toEqual({ target: 14, left: 1 });
+    expect(nextMilestone(60)).toEqual({ target: 100, left: 40 });
+    expect(nextMilestone(100)).toEqual({ target: 200, left: 100 });
+    expect(nextMilestone(250)).toEqual({ target: 300, left: 50 });
+  });
+
+  it("knows when the streak is exactly on a goal", () => {
+    expect([3, 7, 14, 30, 50, 100, 200].every(isMilestone)).toBe(true);
+    expect([0, 1, 2, 4, 8, 99, 150].some(isMilestone)).toBe(false);
+  });
+});
+
+describe("streakTrail", () => {
+  it("shows the last 7 days, oldest first, with the chain between days in a row", () => {
+    const trail = streakTrail(["2026-12-13", "2026-12-12", "2026-12-10", "2026-12-06"], new Date(2026, 11, 13, 20));
+    expect(trail.map((d) => d.key)).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+      "2026-12-13",
+    ]);
+    expect(trail.map((d) => d.weekday)).toEqual(["L", "Ma", "Mi", "J", "V", "S", "D"]);
+    expect(trail.map((d) => d.out)).toEqual([false, false, false, true, false, true, true]);
+    expect(trail.map((d) => d.joined)).toEqual([false, false, false, false, false, false, true]);
+    expect(trail.filter((d) => d.isToday).map((d) => d.key)).toEqual(["2026-12-13"]);
+  });
+
+  it("joins the first day to an outing just before the trail", () => {
+    const trail = streakTrail(["2026-12-07", "2026-12-06"], new Date(2026, 11, 13));
+    expect(trail[0]).toMatchObject({ key: "2026-12-07", out: true, joined: true });
+  });
+});
+
+describe("roPlural", () => {
+  it("adds 'de' from 20 on, but not for 101-119", () => {
+    expect(roPlural(1, "întâlnire", "întâlniri")).toBe("întâlnire");
+    expect(roPlural(3, "întâlnire", "întâlniri")).toBe("întâlniri");
+    expect(roPlural(25, "întâlnire", "întâlniri")).toBe("de întâlniri");
+    expect(roPlural(112, "întâlnire", "întâlniri")).toBe("întâlniri");
+  });
+});
+
+describe("daysWord", () => {
+  it("says zi, zile or de zile", () => {
+    expect(daysWord(1)).toBe("zi");
+    expect([0, 2, 5, 19, 101, 119].map(daysWord)).toEqual(["zile", "zile", "zile", "zile", "zile", "zile"]);
+    expect([20, 21, 45, 100, 120, 200].map(daysWord)).toEqual(Array(6).fill("de zile"));
   });
 });
 
