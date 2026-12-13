@@ -1,12 +1,12 @@
-# Offline Club
+# OutThere (Offline Club)
 
 > **Nu-ți luăm ce-ți place, îl mutăm în lumea reală.**
 
-Proiectul echipei **BM_RRRE** la **Hermes Hackathon** (decembrie 2026), tema **Digital Wellbeing**. Ideea pornește de la documentul lui Darius.
+Partea tehnică a proiectului: cum funcționează, documentația, setup-ul și structura folderului. Prezentarea proiectului, scopul, stack-ul și echipa sunt în [README-ul principal](../README.md).
 
-Numele produsului e acum **OutThere**, cu un hamster ca mascotă (titlul site-ului și aplicația Android). În repo și în docs a rămas numele de lucru, Offline Club.
+Numele produsului e **OutThere**, cu un hamster ca mascotă. În cod, în folder și în unele docs a rămas numele de lucru, Offline Club.
 
-Offline Club e o aplicație web pentru studenții și tinerii de 18–25 de ani din Cluj, care le înlocuiește obiceiurile de pe telefon cu activități sociale reale. O aplicație mică de Android află pe ce aplicații stai și la ce ore. Site-ul creează apoi automat activități 1 la 1 sau în grup pentru oamenii care au același obicei în același interval.
+OutThere e o aplicație web pentru studenții și tinerii de 18–25 de ani din Cluj, care le înlocuiește obiceiurile de pe telefon cu activități sociale reale. O aplicație mică de Android află pe ce aplicații stai și la ce ore. Site-ul creează apoi automat activități 1 la 1 sau în grup pentru oamenii care au același obicei în același interval.
 
 **Exemplu:** șase oameni din același cartier se joacă pe telefon între 18:00 și 20:00. Aplicația le propune „Seară de board games, joi 18:30, la o cafenea din apropiere”.
 
@@ -46,9 +46,9 @@ Detalii în [fluxul utilizatorului](docs/flux.md). Modelul vizual al listei apro
 
 | Parte | Tehnologie |
 |---|---|
-| Site | Next.js + Tailwind, PWA, deploy pe Vercel, teste cu Vitest |
-| Backend | Supabase (`@supabase/supabase-js`): autentificare cu email, Postgres cu RLS, funcții SQL (înscriere, cod de 4 cifre, sugestii, bănuți) |
-| Android | Kotlin, UsageStatsManager, WorkManager (`androidx.work`) |
+| Site | Next.js 16, React 19, TypeScript, Tailwind CSS 4, PWA, deploy pe Vercel, teste cu Vitest |
+| Backend | Supabase (`@supabase/supabase-js`): autentificare cu email, Postgres cu RLS, funcții SQL (înscriere, cod de 4 cifre, sugestii, bănuți, magazin), Realtime pentru chat |
+| Android | Kotlin, UsageStatsManager, WorkManager (`androidx.work`), WebView cu site-ul |
 
 ## Structura folderului
 
@@ -89,12 +89,7 @@ npm run dev                     # http://localhost:3000
 
 ## Echipa
 
-| Nume | Rol |
-|---|---|
-| Darius | _de completat_ |
-| Matei | _de completat_ |
-| Vasile | _de completat_ |
-| _de completat_ | _de completat_ |
+Cine a construit ce: [README-ul principal](../README.md#echipa).
 
 ## Cum lucrăm
 

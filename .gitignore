@@ -2,3 +2,7 @@
 .env.*
 !.env.example
 .idea/
+
+# Git Bash crash dumps, temporary agent worktrees
+*.stackdump
+.claude/worktrees/
