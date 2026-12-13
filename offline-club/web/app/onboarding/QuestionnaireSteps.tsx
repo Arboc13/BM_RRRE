@@ -7,6 +7,7 @@ import { alertInfo, inputClass } from "../_ui/styles";
 import { Chip, Field, Segmented } from "./controls";
 import {
   DAY_PRESETS,
+  formatCurfew,
   formatDbDays,
   formatHour,
   HOUR_PRESETS,
@@ -222,7 +223,10 @@ export function LessStep({
   );
 }
 
-export const HOUR_LABELS: Record<MaxActivityHour, string> = { 20: "20:00", 22: "22:00", 24: "Miezul nopții" };
+export const HOUR_LABELS = Object.fromEntries(MAX_ACTIVITY_HOURS.map((h) => [h, formatCurfew(h)])) as Record<
+  MaxActivityHour,
+  string
+>;
 
 /** "Până la ce oră poți ieși?" */
 export function HourStep({

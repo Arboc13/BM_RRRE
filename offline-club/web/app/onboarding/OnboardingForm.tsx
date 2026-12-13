@@ -16,7 +16,7 @@ import {
   hasErrors,
   maxBirthDate,
   MAX_CITY,
-  MAX_DISPLAY_NAME,
+  MAX_FIRST_NAME,
   toIsoDate,
   validateOnboarding,
   type Gender,
@@ -56,8 +56,8 @@ const STEPS: Step[] = [
   {
     id: "despre",
     title: "Despre tine",
-    fields: ["displayName", "birthDate", "gender"],
-    done: (f) => Boolean(f.displayName.trim() && f.birthDate && f.gender),
+    fields: ["firstName", "birthDate", "gender"],
+    done: (f) => Boolean(f.firstName.trim() && f.birthDate && f.gender),
   },
   { id: "unde", title: "Unde ești", fields: ["city", "location"], done: (f) => Boolean(f.city.trim()) },
   {
@@ -131,7 +131,7 @@ export function OnboardingForm() {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    loadOnboarding(getSupabaseBrowserClient(), userId, fallbackName.slice(0, MAX_DISPLAY_NAME))
+    loadOnboarding(getSupabaseBrowserClient(), userId, fallbackName.slice(0, MAX_FIRST_NAME))
       .then((data) => {
         if (!active) return;
         setHobbies(data.hobbies);
@@ -304,14 +304,14 @@ export function OnboardingForm() {
 
           {current.id === "despre" && (
             <>
-              <Field id="displayName" label="Cum să te vadă ceilalți" error={errors.displayName}>
+              <Field id="firstName" label="Prenume" error={errors.firstName}>
                 <input
-                  id="input-displayName"
+                  id="input-firstName"
                   className={inputClass}
-                  value={form.displayName}
-                  maxLength={MAX_DISPLAY_NAME}
+                  value={form.firstName}
+                  maxLength={MAX_FIRST_NAME}
                   autoComplete="given-name"
-                  onChange={(e) => update("displayName", e.target.value)}
+                  onChange={(e) => update("firstName", e.target.value)}
                 />
               </Field>
               <Field

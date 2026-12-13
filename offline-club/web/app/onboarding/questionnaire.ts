@@ -17,14 +17,65 @@ export interface TimeWindow {
   days: number[];
 }
 
+/** When the user is free for activities (onboarding_answers.free_windows). Same rules as TimeWindow. */
+export interface FreeWindow {
+  fromHour: number;
+  /** Exclusive, at most 24 (midnight). */
+  toHour: number;
+  /** 1 = Monday … 7 = Sunday, ascending. */
+  days: number[];
+}
+
 export interface QuestionnaireState {
   categories: HabitCategory[];
   timeWindows: TimeWindow[];
   wantLess: HabitCategory[];
 }
 
-export type MaxActivityHour = 20 | 22 | 24;
-export const MAX_ACTIVITY_HOURS: readonly MaxActivityHour[] = [20, 22, 24];
+/**
+ * Apps the user can say they want to use less. Android can't tell Reels or Shorts apart
+ * from the main app, hence the labels. Categories match APP_OVERRIDES in lib/habits.
+ */
+export const TARGET_APPS = [
+  { id: "instagram", label: "Instagram (și Reels)", category: "social" },
+  { id: "facebook", label: "Facebook", category: "social" },
+  { id: "tiktok", label: "TikTok", category: "short-video" },
+  { id: "youtube", label: "YouTube (și Shorts)", category: "streaming" },
+  { id: "snapchat", label: "Snapchat", category: "social" },
+  { id: "reddit", label: "Reddit", category: "social" },
+  { id: "x", label: "X (Twitter)", category: "social" },
+  { id: "netflix", label: "Netflix", category: "streaming" },
+  { id: "twitch", label: "Twitch", category: "streaming" },
+  { id: "games", label: "Jocuri", category: "games" },
+] as const satisfies readonly { id: string; label: string; category: HabitCategory }[];
+
+export type TargetAppId = (typeof TARGET_APPS)[number]["id"];
+
+export function isTargetApp(v: unknown): v is TargetAppId {
+  return TARGET_APPS.some((a) => a.id === v);
+}
+
+const appCategory = (id: TargetAppId): HabitCategory => TARGET_APPS.find((a) => a.id === id)!.category;
+
+/** Latest hour for activities (profiles.max_activity_hour); NO_CURFEW = "Fără oră limită". */
+export type MaxActivityHour = 18 | 19 | 20 | 21 | 22 | 23 | 24;
+export const NO_CURFEW = 24;
+export const MAX_ACTIVITY_HOURS: readonly MaxActivityHour[] = [18, 19, 20, 21, 22, 23, 24];
+export const DEFAULT_MAX_ACTIVITY_HOUR: MaxActivityHour = 22;
+
+export function isMaxActivityHour(v: unknown): v is MaxActivityHour {
+  return MAX_ACTIVITY_HOURS.includes(v as MaxActivityHour);
+}
+
+/** "21:00", or "Fără oră limită" for NO_CURFEW. */
+export function formatCurfew(h: MaxActivityHour): string {
+  return h === NO_CURFEW ? "Fără oră limită" : formatHour(h);
+}
+
+/** Daily phone-time goal (onboarding_answers.daily_goal_minutes), in steps of 15 minutes. */
+export const DAILY_GOAL_MIN = 15;
+export const DAILY_GOAL_MAX = 720;
+export const DAILY_GOAL_STEP = 15;
 
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const WEEKDAY_SHORT = ["L", "Ma", "Mi", "J", "V", "S", "D"];
@@ -73,6 +124,22 @@ export function toggleCategory<S extends QuestionnaireState>(state: S, category:
   };
 }
 
+/**
+ * Selects or deselects an app and keeps the questionnaire consistent: categories are the
+ * categories of the chosen apps (in order of first selection) and want_less is the same list.
+ * A new category gets the default window; a category with no apps left loses its window.
+ */
+export function toggleApp<S extends QuestionnaireState & { targetApps: TargetAppId[] }>(state: S, appId: TargetAppId): S {
+  const targetApps = state.targetApps.includes(appId)
+    ? state.targetApps.filter((a) => a !== appId)
+    : [...state.targetApps, appId];
+  const wanted = [...new Set(targetApps.map(appCategory))];
+  let next: S = { ...state, targetApps };
+  for (const c of state.categories) if (!wanted.includes(c)) next = toggleCategory(next, c);
+  for (const c of wanted) if (!next.categories.includes(c)) next = toggleCategory(next, c);
+  return { ...next, wantLess: [...next.categories] };
+}
+
 export function toggleDay(days: number[], day: number): number[] {
   return days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b);
 }
@@ -80,20 +147,31 @@ export function toggleDay(days: number[], day: number): number[] {
 const isHour = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
+/** Hours and days of a stored window, or null when malformed (from < to, end by midnight, days 1..7). */
+function parseHoursDays(r: Record<string, unknown>): FreeWindow | null {
+  if (!isHour(r.from_hour, 0, 23) || !isHour(r.to_hour, 1, 24) || r.from_hour >= r.to_hour) return null;
+  if (!Array.isArray(r.days)) return null;
+  const days = [...new Set(r.days)];
+  if (days.length === 0 || !days.every((d) => isHour(d, 1, 7))) return null;
+  return { fromHour: r.from_hour, toHour: r.to_hour, days: (days as number[]).sort((a, b) => a - b) };
+}
+
+const objects = (raw: unknown): Record<string, unknown>[] =>
+  Array.isArray(raw) ? raw.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object") : [];
+
 /** Reads onboarding_answers.time_windows (jsonb); anything malformed is dropped. */
 export function parseTimeWindows(raw: unknown): TimeWindow[] {
-  if (!Array.isArray(raw)) return [];
   const out: TimeWindow[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const r = item as Record<string, unknown>;
-    if (!isHabitCategory(r.category) || !isHour(r.from_hour, 0, 23) || !isHour(r.to_hour, 1, 24)) continue;
-    if (r.from_hour >= r.to_hour || !Array.isArray(r.days)) continue;
-    const days = [...new Set(r.days)];
-    if (days.length === 0 || !days.every((d) => isHour(d, 1, 7))) continue;
-    out.push({ category: r.category, fromHour: r.from_hour, toHour: r.to_hour, days: (days as number[]).sort((a, b) => a - b) });
+  for (const r of objects(raw)) {
+    const w = parseHoursDays(r);
+    if (w && isHabitCategory(r.category)) out.push({ category: r.category, ...w });
   }
   return out;
+}
+
+/** Reads onboarding_answers.free_windows (jsonb); anything malformed is dropped. */
+export function parseFreeWindows(raw: unknown): FreeWindow[] {
+  return objects(raw).flatMap((r) => parseHoursDays(r) ?? []);
 }
 
 /** "18:00"; 24 is shown as "00:00". */
