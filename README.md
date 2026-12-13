@@ -131,3 +131,7 @@ Patru oameni, fiecare cu agentul lui AI, pe laptopuri diferite. Git e singura st
 3. Fără secrete în repo și fără dependențe noi fără acordul echipei.
 
 Toate regulile sunt în [`AGENTS.md`](AGENTS.md).
+
+## Prezentarea
+
+[**Pitch-ul OutThere (PDF)**](offline-club/docs/pitch/OutThere-pitch.pdf)
