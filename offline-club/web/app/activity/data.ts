@@ -64,3 +64,21 @@ export async function submitCode(supabase: SupabaseClient, activityId: string, c
   }
   return data === true;
 }
+
+/** Whether the demo buttons may be shown (demo_mode(), migration 0022). False on error. */
+export { loadDemoMode } from "@/lib/challenge/queries";
+
+/**
+ * Demo (OC81): does what the code exchange at the meeting does, for everyone who joined.
+ * Returns how many participants got confirmed (0 if already verified). Refused by the
+ * database unless demo mode is on. Throws with a Romanian message.
+ */
+export async function simulateActivityCheck(supabase: SupabaseClient, activityId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("simulate_activity_check", { p_activity: activityId });
+  if (error) {
+    // Errors raised by the function carry a Romanian message; PostgREST/network errors don't.
+    const fromDb = Boolean(error.message) && /^[0-9A-Z]{5}$/.test(error.code ?? "");
+    throw new Error(fromDb ? error.message : "Nu am putut simula check-in-ul. Încearcă din nou.");
+  }
+  return typeof data === "number" ? data : 0;
+}

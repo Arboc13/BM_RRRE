@@ -29,6 +29,7 @@ import { loadConfirmedUserIds, loadMyCode, loadMyParticipations, refreshStatuses
 import { activityPhase, canExchangeCodes, formatDuration, mapsUrl, phaseLine } from "../logic";
 import { useNow } from "../useNow";
 import { CodeExchange } from "./CodeExchange";
+import { DemoCheckIn } from "./DemoCheckIn";
 import { SafetyBox } from "./SafetyBox";
 import { InviteFriends } from "./InviteFriends";
 import { canInviteTo } from "../social";
@@ -278,6 +279,7 @@ function Detail({
               <section className="rounded-2xl border border-white/70 bg-white/80 p-5 text-sm text-stone-600 shadow-sm shadow-stone-900/5 backdrop-blur">
                 <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-stone-500">Codul de la întâlnire</h2>
                 Primești un cod din 4 cifre după ce activitatea e confirmată. Îl schimbi cu ceilalți la întâlnire.
+                <DemoCheckIn card={card} onVerified={onVerified} className="mt-4" />
               </section>
             )
           )}

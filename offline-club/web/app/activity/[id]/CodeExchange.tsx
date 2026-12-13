@@ -9,6 +9,7 @@ import { Card, CardTitle } from "../../_ui/ui";
 import { StreakCelebration } from "../../profile/streak";
 import { alertError, primaryButton } from "../../_ui/styles";
 import { submitCode } from "../data";
+import { DemoCheckIn } from "./DemoCheckIn";
 import { codeWindow, formatCountdown, isCompleteCode, normalizeCode } from "../logic";
 
 interface Props {
@@ -28,6 +29,7 @@ export function CodeExchange({ card, now, myCode, iConfirmed, canExchange, celeb
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [streakUp, setStreakUp] = useState<StreakCelebrationData | null>(null);
   const win = codeWindow(card, now);
+
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -149,6 +151,13 @@ export function CodeExchange({ card, now, myCode, iConfirmed, canExchange, celeb
           )}
         </div>
       )}
+
+      <DemoCheckIn
+        card={card}
+        onVerified={onVerified}
+        onDone={() => void celebrateStreak()}
+        className="mt-5 border-t border-dashed border-stone-200 pt-4"
+      />
 
       {verified && card.i_joined && (iConfirmed || win.state === "closed") && (
         <Link href={`/impressions/${card.id}`} className={`${primaryButton} mt-4`}>
