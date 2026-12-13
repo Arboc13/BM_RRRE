@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { ActivityCard } from "@/lib/activities";
+import { claimStreakCelebration, loadStreakNow, type StreakCelebrationData } from "@/lib/points";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Card, CardTitle } from "../../_ui/ui";
+import { StreakCelebration } from "../../profile/streak";
 import { alertError, primaryButton } from "../../_ui/styles";
 import { submitCode } from "../data";
 import { codeWindow, formatCountdown, isCompleteCode, normalizeCode } from "../logic";
@@ -24,6 +26,7 @@ export function CodeExchange({ card, now, myCode, iConfirmed, canExchange, celeb
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [streakUp, setStreakUp] = useState<StreakCelebrationData | null>(null);
   const win = codeWindow(card, now);
 
   async function submit(e: FormEvent) {
@@ -43,6 +46,7 @@ export function CodeExchange({ card, now, myCode, iConfirmed, canExchange, celeb
       setCode("");
       setMessage({ kind: "ok", text: "Cod corect! Ai confirmat că ați fost acolo." });
       await onVerified();
+      void celebrateStreak();
     } catch (err) {
       setMessage({ kind: "error", text: (err as Error).message });
     } finally {
@@ -50,10 +54,21 @@ export function CodeExchange({ card, now, myCode, iConfirmed, canExchange, celeb
     }
   }
 
+  /** OC75: if this code made the streak go up, play the streak animation (best effort). */
+  async function celebrateStreak() {
+    try {
+      const streak = await loadStreakNow(getSupabaseBrowserClient(), new Date());
+      if (streak) setStreakUp(claimStreakCelebration(streak.userId, streak.now));
+    } catch {
+      // Only the animation is lost; the code is already confirmed.
+    }
+  }
+
   const verified = card.status === "verified";
 
   return (
     <Card labelledBy="code-title" className="relative overflow-hidden">
+      {streakUp && <StreakCelebration {...streakUp} onClose={() => setStreakUp(null)} />}
       <CardTitle id="code-title">Codul de la întâlnire</CardTitle>
 
       {win.state === "before" && (
