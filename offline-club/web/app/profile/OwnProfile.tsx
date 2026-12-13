@@ -41,6 +41,8 @@ import {
 import type { ImpressionSummary } from "@/app/api/impressions/types";
 import { Card, CardTitle, Confetti } from "../_ui/ui";
 import { primaryButton } from "../_ui/styles";
+import { useInApp } from "@/lib/app/useInApp";
+import { unpairAndWait } from "@/lib/app/unpair";
 import {
   Avatar,
   BadgeGrid,
@@ -450,6 +452,7 @@ function TrustCard({ trust }: { trust: OwnTrust }) {
 const DAY_SHORT = ["Lun", "Mar", "Mie", "Joi", "Vin", "Sâm", "Dum"];
 
 function HabitsCard({ habits, grid }: { habits: Habit[]; grid: number[][] | null }) {
+  const inApp = useInApp();
   const max = grid ? Math.max(1, ...grid.flat()) : 1;
   return (
     <Card labelledBy="habits-title">
@@ -459,10 +462,16 @@ function HabitsCard({ habits, grid }: { habits: Habit[]; grid: number[][] | null
       {habits.length === 0 ? (
         <p className="text-sm text-stone-500">
           Încă nu știm când stai pe telefon.{" "}
-          <Link href="/conectare" className="font-medium text-emerald-700 underline">
-            Conectează telefonul
-          </Link>{" "}
-          sau completează chestionarul din profil.
+          {inApp ? (
+            "Completează chestionarul din profil."
+          ) : (
+            <>
+              <Link href="/conectare" className="font-medium text-emerald-700 underline">
+                Get the app
+              </Link>{" "}
+              sau completează chestionarul din profil.
+            </>
+          )}
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-3">
@@ -565,6 +574,9 @@ function ReinviteCard({ reinvite }: { reinvite: Reinvite }) {
 }
 
 function SettingsCard({ me }: { me: OwnRow }) {
+  const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [checked, setChecked] = useState(me.same_gender_only);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -584,6 +596,29 @@ function SettingsCard({ me }: { me: OwnRow }) {
     if (err) {
       setChecked(!next);
       setError("Nu am putut salva. Încearcă din nou.");
+    }
+  }
+
+  async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    const failed = () => {
+      setLoggingOut(false);
+      setLogoutError("Nu am putut ieși din cont. Încearcă din nou.");
+    };
+    try {
+      await unpairAndWait();
+      const { error: err } = await getSupabaseBrowserClient().auth.signOut();
+      if (err) {
+        console.error("profile: signOut failed", err);
+        failed();
+        return;
+      }
+      router.replace("/login");
+    } catch (err) {
+      console.error("profile: signOut failed", err);
+      failed();
     }
   }
 
@@ -621,6 +656,21 @@ function SettingsCard({ me }: { me: OwnRow }) {
           {error}
         </p>
       )}
+      <div className="mt-5 border-t border-stone-200 pt-4">
+        <button
+          type="button"
+          onClick={logout}
+          disabled={loggingOut}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-red-700 bg-white px-6 py-3 text-base font-bold text-red-700 transition hover:bg-red-50 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 sm:w-auto"
+        >
+          {loggingOut ? "Se iese…" : "Logout"}
+        </button>
+        {logoutError && (
+          <p role="alert" className="mt-2 text-xs text-red-700">
+            {logoutError}
+          </p>
+        )}
+      </div>
     </Card>
   );
 }
