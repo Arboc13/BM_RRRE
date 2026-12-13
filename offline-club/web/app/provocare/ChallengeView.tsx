@@ -27,6 +27,8 @@ import {
   type Challenge,
   type ChallengeContext,
 } from "@/lib/challenge";
+import { REWARDS } from "@/lib/points";
+import { Coin } from "@/app/profile/PointsCard";
 import { useNow } from "@/app/activity/useNow";
 import { useReducedMotion } from "@/app/_ui/useReducedMotion";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -476,6 +478,10 @@ function Success({
               ? `${whenCap} ai deja cele ${bonus.length} activități bonus în feed (7 în loc de 5).`
               : `Bravo! Doar că ${when} nu mai erau activități libere, așa că nu am putut adăuga bonusul de data asta.`}
           {challenge.simulated && " (Reușită simulată pentru demo.)"}
+        </p>
+        <p className="inline-flex items-center justify-center gap-1.5 self-center rounded-full bg-amber-100 px-3.5 py-1 text-sm font-bold text-amber-900">
+          <Coin /> +{REWARDS.challenge_won.points} bănuți
+          <span className="font-normal text-amber-800">(o dată pe zi)</span>
         </p>
       </div>
       {bonus.length > 0 && (
