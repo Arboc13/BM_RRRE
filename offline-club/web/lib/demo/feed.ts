@@ -1,5 +1,7 @@
 /** Builds Ana's daily feed for the /demo page from the fake data, using the real modules. */
 import {
+  EXPLORATION_SHARE,
+  groupPool,
   isEligibleCandidate,
   isEligibleGroup,
   mulberry32,
@@ -72,7 +74,7 @@ export function sharedHabit(viewer: UserProfile, p: DemoPerson): string | null {
     const a = viewer.usage[app];
     const b = p.usage[app];
     if (!b) continue;
-    const overlap = a.reduce((s, v, h) => s + Math.min(v, b[h]), 0);
+    const overlap = a.reduce((s, v, h) => s + Math.min(v, b[h] ?? 0), 0);
     if (overlap > 0 && (!best || overlap > best.overlap)) best = { app, overlap };
   }
   if (!best) return null;
@@ -94,10 +96,11 @@ export function filterReason(viewer: UserProfile, p: DemoPerson): string {
   return 'filtrul de gen';
 }
 
-function markExploration<T>(picked: Scored<T>[], rankedAll: Scored<T>[]): Set<T> {
-  const explore = Math.round(picked.length * 0.2);
-  const topCut = picked.length - explore;
-  const topItems = new Set(rankedAll.slice(0, topCut).map((s) => s.item));
+/** Items pickWithExploration drew from the exploration pool of `pool` (the same ranked list selection used). */
+function markExploration<T>(picked: Scored<T>[], pool: Scored<T>[]): Set<T> {
+  if (pool.length <= picked.length) return new Set(); // everything was shown, nothing explored
+  const topCut = picked.length - Math.round(picked.length * EXPLORATION_SHARE);
+  const topItems = new Set(pool.slice(0, topCut).map((s) => s.item));
   return new Set(picked.filter((s) => !topItems.has(s.item)).map((s) => s.item));
 }
 
@@ -106,8 +109,8 @@ export function buildDemoFeed(style: SocialStyle, seed: number, viewer: UserProf
   const rankedPeople = rankCandidates(me, PEOPLE) as Scored<DemoPerson>[];
   const rankedGroups = rankGroups(me, GROUPS) as Scored<DemoGroup>[];
   const picked = selectDailySuggestions(rankedPeople, rankedGroups, style, mulberry32(seed));
-  const exploredPeople = markExploration(picked.people, rankedPeople);
-  const exploredGroups = markExploration(picked.groups, rankedGroups);
+  const exploredPeople = markExploration(picked.people, [...rankedPeople].sort((a, b) => b.score - a.score));
+  const exploredGroups = markExploration(picked.groups, groupPool(rankedGroups, style));
 
   const base = (kind: 'person' | 'group', hobbies: string[], usage: HourlyProfile | null) =>
     proposeActivity({

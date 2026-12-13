@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { LockIcon, RepeatIcon } from "@/app/_ui/icons";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authJson } from "@/lib/auth/fetch";
 import { useSession } from "@/lib/auth/useSession";
@@ -89,7 +90,7 @@ interface Loaded {
   reinvite: Reinvite | null;
 }
 
-type State = { kind: "loading" } | { kind: "error" } | ({ kind: "ready" } & Loaded);
+type State = { kind: "loading" } | { kind: "needs_onboarding" } | { kind: "error" } | ({ kind: "ready" } & Loaded);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -158,7 +159,8 @@ async function loadOwnProfile(userId: string): Promise<State> {
       .eq("no_show", false)
       .not("confirmed_at", "is", null),
   ]);
-  if (me.error || !me.data) return { kind: "error" };
+  if (me.error) return { kind: "error" };
+  if (!me.data) return { kind: "needs_onboarding" };
 
   const hobbyRows: HobbyRow[] = (hobbies.data ?? []).map((r) => {
     const hobby = r.hobbies as unknown as { name_ro: string } | { name_ro: string }[] | null;
@@ -236,6 +238,7 @@ async function loadOwnProfile(userId: string): Promise<State> {
 
 export function OwnProfile() {
   const { user } = useSession();
+  const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
   const userId = user?.id;
 
@@ -251,7 +254,11 @@ export function OwnProfile() {
     };
   }, [userId]);
 
-  if (state.kind === "loading") return <Loading />;
+  useEffect(() => {
+    if (state.kind === "needs_onboarding") router.replace("/onboarding");
+  }, [router, state.kind]);
+
+  if (state.kind === "loading" || state.kind === "needs_onboarding") return <Loading />;
   if (state.kind === "error") return <ProblemCard title="Nu am putut încărca profilul" />;
   return <OwnProfileView {...state} />;
 }

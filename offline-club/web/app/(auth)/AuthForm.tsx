@@ -66,7 +66,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
       <div className="flex flex-col gap-2 text-center">
         <h1 className="text-3xl font-bold tracking-tight">{isSignup ? "Creează cont" : "Intră în cont"}</h1>
         <p className="text-stone-600">
-          {isSignup ? "Câteva secunde și ești în Offline Club." : "Bine ai revenit în Offline Club."}
+          {isSignup ? "Câteva secunde și ești în OutThere." : "Bine ai revenit în OutThere."}
         </p>
       </div>
 

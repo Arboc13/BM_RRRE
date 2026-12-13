@@ -7,7 +7,7 @@ Aplicația de telefon doar strânge date: în fiecare oră trimite pe site ce ap
 2. **Conectare:** scrii codul de 6 caractere de pe site. Codul leagă telefonul de contul tău; pe telefon nu e nevoie de parolă.
 3. **Trimitere:** la conectare trimite ultimele 7 zile (cât păstrează Android), apoi o dată pe oră, prin WorkManager, când e internet.
 
-Pe server ajung doar `app_package`, `app_category`, `day`, `hour`, `minutes`, prin funcția `submit_screen_time` din `offline-club/supabase/migrations/20261212000004_rpc.sql`.
+Pe server ajung doar `app_package` (primele 10 aplicații ale zilei + rânduri agregate pe categorie pentru restul), `app_category`, `day`, `hour`, `minutes`, prin funcțiile `pair_device`, `submit_screen_time_device` și `unpair_device` din `offline-club/supabase/migrations/20261212000006_device_tokens.sql` și `20261212000007_other_apps_by_category.sql`.
 
 ## Configurare (local, niciodată pe GitHub)
 În `offline-club/android/local.properties`:
@@ -32,7 +32,7 @@ Pe telefon: Setări → Despre telefon → apasă de 7 ori pe „Numărul versiu
 ## Structură
 - `HourlyAggregator.kt`: evenimente de prim-plan → minute pe aplicație și oră (logică pură).
 - `UsageReader.kt`: citește evenimentele din `UsageStatsManager` și categoria aplicației.
-- `SupabaseApi.kt`: apelul HTTP la `submit_screen_time`, doar cu cheia anon.
+- `SupabaseApi.kt`: apelurile HTTP la `pair_device`, `submit_screen_time_device` și `unpair_device`, doar cu cheia anon.
 - `Sync.kt`: o trimitere și job-ul orar (WorkManager).
 - `MainActivity.kt`: singurul ecran, construit din cod (fără AppCompat).
 

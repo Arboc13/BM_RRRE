@@ -43,7 +43,6 @@ export interface FeedCard {
   rank: number;
   kind: CardKind;
   score: number;
-  components: Components;
   targetUserId?: string;
   groupId?: string;
   name: string;
@@ -99,6 +98,7 @@ export interface Pick {
   kind: CardKind;
   id: string;
   score: number;
+  /** Exact H/T/P/I/D: internal only (trust level), never sent to clients. */
   components: Components;
   /** Template stored in daily_suggestions; kept when the feed is re-read. */
   templateKey?: string | null;
@@ -280,7 +280,7 @@ export function buildCard(ctx: FeedContext, pick: Pick, rank: number): FeedCard 
       sharedTemptationStartHour: hour,
       now: clock.local,
     });
-  const base = { rank, kind: pick.kind, score: round4(pick.score), components: pick.components };
+  const base = { rank, kind: pick.kind, score: round4(pick.score) };
 
   if (pick.kind === 'person') {
     const entry = ctx.people.get(pick.id);

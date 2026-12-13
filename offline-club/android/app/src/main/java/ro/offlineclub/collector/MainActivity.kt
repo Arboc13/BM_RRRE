@@ -44,6 +44,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * The only screen. Not connected: three steps (usage access, code from the site, automatic upload).
@@ -308,6 +309,21 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun runAsync(block: () -> Unit) {
+        if (worker.isShutdown) return
+        try {
+            worker.execute(block)
+        } catch (_: RejectedExecutionException) {
+            // Activity is tearing down (e.g. screen rotation).
+        }
+    }
+
+    private fun runIfAlive(block: () -> Unit) {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) block()
+        }
+    }
+
     private fun connect() {
         val code = codeInput.text.toString().trim().uppercase()
         if (!Regex("^[A-Z0-9]{6}$").matches(code)) {
@@ -324,11 +340,13 @@ class MainActivity : Activity() {
         showError(null)
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(codeInput.windowToken, 0)
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
-        worker.execute {
+        val app = applicationContext
+        runAsync {
             val error = try {
                 val token = api.pair(code, deviceName)
                 // Start clean: the first upload after pairing sends the whole history again.
-                Prefs(this).apply { disconnect(); this.token = token }
+                Prefs(app).apply { disconnect(); this.token = token }
+                Sync.schedule(app)
                 null
             } catch (e: SupabaseApi.WrongCodeException) {
                 e.message
@@ -336,15 +354,16 @@ class MainActivity : Activity() {
                 e.message
             } catch (e: IOException) {
                 "Fără conexiune la server: ${e.message}"
+            } catch (e: Exception) {
+                "Eroare la conectare: ${e.message ?: "încearcă din nou"}"
             }
-            runOnUiThread {
+            runIfAlive {
                 connectButton.isEnabled = true
                 connectButton.text = "Conectează"
                 if (error != null) {
                     showError(error)
                 } else {
                     codeInput.setText("")
-                    Sync.schedule(this)
                     refresh()
                     syncNow()
                 }
@@ -396,15 +415,20 @@ class MainActivity : Activity() {
         // Deleting server data needs the token, so keep it until the server confirms.
         if (token == null || !deleteData) clearLocal()
         if (token == null) return
-        worker.execute {
+        val app = applicationContext
+        runAsync {
             val error = try {
                 SupabaseApi.fromBuildConfig().unpair(token, deleteData)
+                if (deleteData) {
+                    Sync.cancel(app)
+                    Prefs(app).disconnect()
+                }
                 null
             } catch (e: Exception) {
                 e.message ?: "fără răspuns"
             }
-            runOnUiThread {
-                if (deleteData && error == null) clearLocal()
+            runIfAlive {
+                if (deleteData && error == null) refresh()
                 when {
                     error == null -> showNotice(if (deleteData) "Deconectat. Datele de pe server au fost șterse." else "Deconectat.")
                     deleteData -> showError("Datele de pe server nu au fost șterse ($error). Telefonul a rămas conectat, încearcă din nou.")
@@ -423,9 +447,10 @@ class MainActivity : Activity() {
     private fun syncNow() {
         syncTitle.text = "Se trimite…"
         showError(null)
-        worker.execute {
-            Sync.run(this)
-            runOnUiThread { refresh() }
+        val app = applicationContext
+        runAsync {
+            Sync.run(app)
+            runIfAlive { refresh() }
         }
     }
 
@@ -465,11 +490,11 @@ class MainActivity : Activity() {
             chart.set(IntArray(24), LocalTime.now().hour)
             return
         }
-        worker.execute {
+        runAsync {
             val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val perHour = IntArray(24)
             reader.hourlyRows(start, System.currentTimeMillis()).forEach { if (it.hour in 0..23) perHour[it.hour] += it.minutes }
-            runOnUiThread { showToday(perHour) }
+            runIfAlive { showToday(perHour) }
         }
     }
 

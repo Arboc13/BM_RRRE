@@ -31,7 +31,8 @@ export function smoothHours(values: number[]): number[] {
   );
 }
 
-const total = (values: number[]): number => values.reduce((s, v) => s + (v ?? 0), 0);
+/** Minutes in hours 0-23 only, the same hours smoothHours reads. */
+const total = (values: number[]): number => values.slice(0, 24).reduce((s, v) => s + (v ?? 0), 0);
 
 /** Keep the `n` apps with the most total minutes. */
 export function topApps(profile: HourlyProfile, n = TOP_APPS): HourlyProfile {
@@ -66,7 +67,7 @@ export function timeSimilarity(a: HourlyProfile | null, b: HourlyProfile | null)
       nb += y * y;
     }
   }
-  return clamp01(dot / Math.sqrt(na * nb));
+  return na * nb === 0 ? NEUTRAL : clamp01(dot / Math.sqrt(na * nb));
 }
 
 /**

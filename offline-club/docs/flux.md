@@ -6,40 +6,42 @@
 
 1. **Creează cont pe site** (autentificare cu email): hobby-uri, oraș, gen, stil social și ora maximă până la care poate sta la activități (20:00, 22:00 sau 24:00). Poate completa și un chestionar inițial despre obiceiuri.
 2. **Instalează aplicația Android** și introduce codul de conectare de 6 caractere afișat pe site.
-3. **Dă acces la datele de utilizare** (Usage Access) și la notificări, o singură dată.
+3. **Dă acces la datele de utilizare** (Usage Access) și acceptă scutirea de la optimizarea bateriei, o singură dată. Aplicația nu cere acces la notificări.
 
 ## 2. În fundal (automat)
 
-1. **La prima conectare**, aplicația Android trimite și istoricul pe care telefonul îl păstrează deja: de obicei ultimele 7–10 zile, oră cu oră. Durata exactă diferă de la telefon la telefon.
+1. **La prima conectare**, aplicația Android trimite și istoricul pe care telefonul îl păstrează deja: ultimele 7 zile, oră cu oră (`Sync.kt`).
 2. **Profilul de obiceiuri** se formează imediat din acest istoric, de exemplu „Jocuri, luni–joi, 15:00–17:00”, deci utilizatorul primește activități încă din prima zi.
 3. **De atunci**, aplicația trimite în fiecare oră aplicația, categoria ei și minutele folosite. Datele ajung în baza de date: doar statistici, fără conținut.
-4. **Generatorul** rulează în fiecare noapte: grupează oamenii cu același obicei și creează activitățile. Profilul devine tot mai precis pe măsură ce se adună date noi. Detalii în [algoritm](algoritm.md).
+4. **Generatorul** rulează în fiecare noapte: grupează oamenii cu același obicei și creează activitățile. Profilul devine tot mai precis pe măsură ce se adună date noi. Detalii în [algoritm](algoritm.md). _Planificat (OC26), nefăcut: acum activitățile vin din intervalele săptămânale din `supabase/seed_v2.sql`._
 
 ## 3. În aplicație
 
-1. **La deschidere:** o animație scurtă arată timpul câștigat până acum în activități sociale în loc de telefon (ore și minute, cu cifrele animate).
+1. **La deschidere:** o animație scurtă arată timpul câștigat până acum în activități sociale în loc de telefon (ore și minute, cu cifrele animate). _Vine cu OC41._
 2. **Feed:** 5 activități pe zi, fiecare la ora unui obicei al tău și înainte de ora ta maximă. Se vede câte o activitate pe ecran, iar utilizatorul navighează între ele.
-3. **Te înscrii** la o activitate și vezi locul, ora și câte locuri sunt ocupate. Dacă mai sunt locuri, poți **invita prieteni**. Te poți și **retrage** dacă te răzgândești.
+3. **Te înscrii** la o activitate și vezi locul, ora și câte locuri sunt ocupate. Dacă mai sunt locuri, poți **invita prieteni** (_vine cu OC42_). Te poți și **retrage** dacă te răzgândești.
 4. **Minim atins?**
-   - **Da:** activitatea e confirmată și se deschide chatul de grup.
-   - **Nu:** se anulează cu 3 ore înainte și primești altă propunere.
+   - **Da:** activitatea e confirmată și se deschide chatul de grup (_bonus OC16, nefăcut_).
+   - **Nu:** se anulează cu 3 ore înainte și primești altă propunere (_acum doar se anulează; propunerea nouă nu e făcută_).
 5. **Vă întâlniți** și confirmați cu codul de 4 cifre.
-6. **După activitate:** impresii, opțiunea „adaugă ca prieten” și timpul câștigat pe profil.
+6. **După activitate:** impresii, opțiunea „adaugă ca prieten” (_butonul vine cu OC42_) și timpul câștigat pe profil.
 7. A doua zi primești din nou 5 activități.
 
 ```mermaid
 flowchart TD
     A[Feed: 5 activități pe zi] --> B[Te înscrii la o activitate]
     B --> C{Minim atins?}
-    C -- nu --> D[Anulată cu 3 ore înainte<br/>primești altă propunere]
+    C -- nu --> D[Anulată cu 3 ore înainte<br/>doar se anulează]
     D --> A
-    C -- da --> E[Activitate confirmată<br/>se deschide chatul]
+    C -- da --> E[Activitate confirmată<br/>chat: bonus, nefăcut]
     E --> F[Vă întâlniți<br/>confirmați cu codul de 4 cifre]
     F --> G[Impresii, prieteni, timp câștigat]
     G --> A
 ```
 
 ## 4. Provocarea „fără telefon”
+
+_Nu e în `main`: vine cu OC41 (pagina `/provocare` și butonul de simulare). În OC41 provocarea apare pe site, nu ca notificare pe telefon._
 
 Activitățile nu se mută la alte ore. Provocarea apare în două situații:
 

@@ -87,3 +87,16 @@ export function formatExpiry(expiresAt: string, now: Date): string {
   }
   return `expiră pe ${e.getDate()} ${MONTHS[e.getMonth()]}`;
 }
+
+/** Poll every 15 s while waiting for a phone to pair (the user watches the status), every 60 s once one is connected. */
+export const POLL_WAITING_MS = 15_000;
+export const POLL_CONNECTED_MS = 60_000;
+
+export function pollIntervalMs(connected: boolean): number {
+  return connected ? POLL_CONNECTED_MS : POLL_WAITING_MS;
+}
+
+/** Milliseconds until the code expires (0 if already expired), capped so it fits in setTimeout. */
+export function msUntilExpiry(expiresAt: string, now: Date): number {
+  return Math.min(Math.max(0, new Date(expiresAt).getTime() - now.getTime()), 2_147_483_647);
+}

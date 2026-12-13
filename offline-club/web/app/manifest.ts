@@ -2,18 +2,18 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Offline Club",
-    short_name: "Offline Club",
+    name: "OutThere",
+    short_name: "OutThere",
     description: "Rețeaua socială care vrea să o închizi.",
     lang: "ro",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#15803d",
+    theme_color: "#1e3d30",
     icons: [
-      // Placeholder icon until real PNG icons are designed.
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      { src: "/favicon.ico", sizes: "any", type: "image/x-icon" },
+      // The OutThere hamster, the same image as the Android app's launcher icon (OC48).
+      { src: "/brand/icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
     ],
   };
 }

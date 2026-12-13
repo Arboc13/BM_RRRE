@@ -24,14 +24,26 @@
         android:label="OutThere"
         android:supportsRtl="true"
         android:theme="@style/Theme.OutThere">
+        <!-- Launcher: the live site in a WebView. Handles rotation itself so the page isn't reloaded. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".WebActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:taskAffinity="ro.outthere.collector.site"
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="33">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The native pairing and upload screen, opened by WebActivity from the bar on the site's /conectare page.
+             WebActivity has its own taskAffinity: after updating from 0.1.0 the old task (rooted at this screen) would
+             otherwise be brought back by the launcher icon instead of the site. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

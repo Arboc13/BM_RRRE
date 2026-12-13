@@ -111,6 +111,8 @@ export function OnboardingForm() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [hobbies, setHobbies] = useState<Hobby[]>([]);
   const [form, setForm] = useState<OnboardingInput | null>(null);
+  // The gender saved on the profile, if any: the database does not let it change (OC53).
+  const [savedGender, setSavedGender] = useState<OnboardingInput["gender"]>("");
   const [errors, setErrors] = useState<OnboardingErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export function OnboardingForm() {
         if (!active) return;
         setHobbies(data.hobbies);
         setForm(data.initial);
+        setSavedGender(data.initial.gender);
         setPhase(data.complete ? "complete" : "form");
       })
       .catch(() => {
@@ -329,7 +332,7 @@ export function OnboardingForm() {
               </Field>
               <Field id="gender" group label="Gen" error={errors.gender}>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  {GENDERS.map((g) => (
+                  {GENDERS.filter((g) => !savedGender || g.value === savedGender).map((g) => (
                     <Chip
                       key={g.value}
                       size="lg"
@@ -346,6 +349,9 @@ export function OnboardingForm() {
                     </Chip>
                   ))}
                 </div>
+                {savedGender && (
+                  <p className="text-sm text-stone-600">Genul nu se mai poate schimba după ce l-ai ales.</p>
+                )}
               </Field>
             </>
           )}

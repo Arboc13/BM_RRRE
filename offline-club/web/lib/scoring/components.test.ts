@@ -133,3 +133,19 @@ describe('score oracle: "Exemplu: ce vede Ana"', () => {
     expect(r2(combineScore({ H: 0.75, T: 0.1, P: 0, I: 0.3, D: 0.9 }))).toBe(0.43);
   });
 });
+
+describe('usage outside hours 0-23', () => {
+  const late = (): number[] => {
+    const v = new Array<number>(30).fill(0);
+    v[25] = 60;
+    return v;
+  };
+  it('topApps ignores minutes past index 23', () => {
+    expect(topApps({ tiktok: late(), insta: hours([20]) })).toEqual({ insta: hours([20]) });
+  });
+  it('timeSimilarity stays a number (neutral) when one side only has minutes past 23', () => {
+    expect(timeSimilarity({ tiktok: late() }, { tiktok: hours([22]) })).toBe(0.5);
+    expect(timeSimilarity({ tiktok: hours([22]) }, { tiktok: late() })).toBe(0.5);
+  });
+});
+

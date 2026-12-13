@@ -43,6 +43,10 @@ describe('pickWithExploration', () => {
   it('returns everything when there are not enough items', () => {
     expect(pickWithExploration([1, 2], 5, mulberry32(1))).toEqual([1, 2]);
   });
+  it('returns nothing for k <= 0', () => {
+    expect(pickWithExploration(ranked, 0, mulberry32(1))).toEqual([]);
+    expect(pickWithExploration(ranked, -2, mulberry32(1))).toEqual([]);
+  });
   it('different seeds can explore different items', () => {
     const picks = new Set<number>();
     for (let s = 0; s < 20; s++) picks.add(pickWithExploration(ranked, 5, mulberry32(s))[4]);
@@ -88,5 +92,31 @@ describe('selectDailySuggestions', () => {
     const b = selectDailySuggestions(shuffled, groups(20), 'middle', mulberry32(9));
     expect(ids(a.people)).toEqual(ids(b.people));
     expect(ids(a.people).slice(0, 4)).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it.each([
+    ['introvert', 5, 4, 1],
+    ['middle', 5, 3, 2],
+    ['extrovert', 5, 2, 3],
+    ['introvert', 3, 2, 1],
+    ['middle', 3, 2, 1],
+    ['extrovert', 3, 1, 2],
+    ['introvert', 1, 1, 0],
+    ['middle', 1, 1, 0],
+    ['extrovert', 1, 0, 1],
+    ['middle', 0, 0, 0],
+  ] as const)('%s with total=%i scales the split to %i people and %i groups', (style, total, p, g) => {
+    const out = selectDailySuggestions(people(10), groups(10), style, mulberry32(3), total);
+    expect(out.people).toHaveLength(p);
+    expect(out.groups).toHaveLength(g);
+  });
+
+  it('backfills from the other kind with a small total', () => {
+    const a = selectDailySuggestions(people(1), groups(10), 'introvert', mulberry32(3), 5);
+    expect([a.people.length, a.groups.length]).toEqual([1, 4]);
+    const b = selectDailySuggestions(people(10), groups(0), 'extrovert', mulberry32(3), 3);
+    expect([b.people.length, b.groups.length]).toEqual([3, 0]);
+    const c = selectDailySuggestions(people(1), groups(1), 'middle', mulberry32(3), 5);
+    expect([c.people.length, c.groups.length]).toEqual([1, 1]);
   });
 });

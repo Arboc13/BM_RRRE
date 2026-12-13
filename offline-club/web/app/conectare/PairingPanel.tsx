@@ -13,14 +13,13 @@ import {
   hoursSince,
   isStale,
   localDay,
+  msUntilExpiry,
+  pollIntervalMs,
   type DeviceRow,
   type HourRow,
   type PairingCodeRow,
 } from "./status";
 import { Card, CardTitle, Confetti } from "../_ui/ui";
-
-/** While the page is open, check every 15 s so "connected" shows up right after typing the code. */
-const POLL_MS = 15_000;
 
 interface PhoneState {
   codes: PairingCodeRow[];
@@ -33,7 +32,7 @@ const STEPS = [
   {
     icon: <PhonePairIcon />,
     title: "Instalează aplicația",
-    body: "Aplicația Offline Club pentru Android. Momentan o primești de la echipă, ca fișier APK.",
+    body: "Aplicația OutThere pentru Android. Momentan o primești de la echipă, ca fișier APK.",
   },
   {
     icon: <UnlockIcon />,
@@ -89,70 +88,142 @@ export function PairingPanel() {
   const [now, setNow] = useState(() => new Date());
   /** null until the first load, so a phone that was already connected doesn't trigger confetti. */
   const wasConnected = useRef<boolean | null>(null);
+  /** Only the newest refresh may apply its result (polling can overlap with newCode/disconnect). */
+  const latestRequest = useRef(0);
+  /** Set synchronously, so a double click can't start a second request before `busy` re-renders. */
+  const busyRef = useRef(false);
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      clearTimeout(celebrateTimer.current);
+      clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   const refresh = useCallback(async () => {
+    const request = ++latestRequest.current;
     try {
       const next = await loadPhoneState();
+      if (request !== latestRequest.current) return;
       const connected = next.devices.length > 0;
       if (wasConnected.current === false && connected) {
         setCelebrate(true);
-        setTimeout(() => setCelebrate(false), 1600);
+        clearTimeout(celebrateTimer.current);
+        celebrateTimer.current = setTimeout(() => setCelebrate(false), 1600);
       }
       wasConnected.current = connected;
       setState(next);
       setNow(new Date());
       setError(null);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       console.error("conectare: loading phone state failed", err);
       setError("Nu am putut încărca starea telefonului. Verifică conexiunea și reîncarcă pagina.");
     }
   }, []);
 
+  const current = state ? activeCode(state.codes, now) : null;
+  const connected = state ? state.devices.length > 0 : false;
+
   useEffect(() => {
-    // Initial load plus polling; setState runs after the await, outside the effect body.
+    // Initial load; setState runs after the await, outside the effect body.
     const first = setTimeout(refresh, 0);
-    const id = setInterval(refresh, POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
+    return () => clearTimeout(first);
   }, [refresh]);
 
+  useEffect(() => {
+    // Polling: paused while the tab is hidden (one refresh when it comes back), slower once a phone is connected.
+    let id: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (id === undefined) id = setInterval(refresh, pollIntervalMs(connected));
+    };
+    const stop = () => {
+      clearInterval(id);
+      id = undefined;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        stop();
+      } else {
+        void refresh();
+        start();
+      }
+    };
+    if (document.visibilityState !== "hidden") start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refresh, connected]);
+
+  const expiresAt = current?.expires_at;
+  useEffect(() => {
+    // Hide the code the moment it expires instead of at the next poll.
+    if (!expiresAt) return;
+    const id = setTimeout(() => setNow(new Date()), msUntilExpiry(expiresAt, new Date()) + 50);
+    return () => clearTimeout(id);
+  }, [expiresAt]);
+
   async function newCode() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     setNeedsProfile(false);
-    const { error: err } = await getSupabaseBrowserClient().rpc("create_pairing_code");
-    if (err) {
+    let message: string | null = null;
+    try {
+      const { error: err } = await getSupabaseBrowserClient().rpc("create_pairing_code");
+      if (err) {
+        console.error("conectare: create_pairing_code failed", err);
+        if (err.code === "P0002") setNeedsProfile(true);
+        else message = "Nu am putut genera codul. Încearcă din nou.";
+      }
+      await refresh();
+    } catch (err) {
       console.error("conectare: create_pairing_code failed", err);
-      if (err.code === "P0002") setNeedsProfile(true);
-      else setError("Nu am putut genera codul. Încearcă din nou.");
+      message = "Nu am putut genera codul. Încearcă din nou.";
+    } finally {
+      // After refresh, which clears the error when the reload works.
+      if (message) setError(message);
+      busyRef.current = false;
+      setBusy(false);
     }
-    await refresh();
-    setBusy(false);
   }
 
   async function disconnectDevice(id: string) {
-    const { error: err } = await getSupabaseBrowserClient().from("device_tokens").delete().eq("id", id);
-    if (err) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    let message: string | null = null;
+    try {
+      const { error: err } = await getSupabaseBrowserClient().from("device_tokens").delete().eq("id", id);
+      if (err) {
+        console.error("conectare: disconnect failed", err);
+        message = "Nu am putut deconecta telefonul. Încearcă din nou.";
+      }
+      await refresh();
+    } catch (err) {
       console.error("conectare: disconnect failed", err);
-      setError("Nu am putut deconecta telefonul. Încearcă din nou.");
+      message = "Nu am putut deconecta telefonul. Încearcă din nou.";
+    } finally {
+      if (message) setError(message);
+      busyRef.current = false;
     }
-    await refresh();
   }
 
   async function copy(code: string) {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard blocked (e.g. plain http on a phone): the code is on screen anyway.
     }
   }
-
-  const current = state ? activeCode(state.codes, now) : null;
-  const connected = state ? state.devices.length > 0 : false;
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -164,7 +235,7 @@ export function PairingPanel() {
         <span aria-hidden className="oc-bob absolute -right-4 -top-2 text-[7rem] leading-none opacity-20 sm:text-[9rem]">
           <PhoneIcon />
         </span>
-        <p className="text-sm font-semibold uppercase tracking-wide text-white/70">Pasul 3 din aplicație</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-white/70">Pasul 2 din aplicație</p>
         <h2 id="cod-titlu" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           Codul tău de conectare
         </h2>

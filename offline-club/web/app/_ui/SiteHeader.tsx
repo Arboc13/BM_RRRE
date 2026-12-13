@@ -24,8 +24,16 @@ export function SiteHeader({ active }: { active: string }) {
 
   async function signOut() {
     setBusy(true);
-    await getSupabaseBrowserClient().auth.signOut();
-    router.replace("/login");
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signOut();
+      if (error) {
+        setBusy(false);
+        return;
+      }
+      router.replace("/login");
+    } catch {
+      setBusy(false);
+    }
   }
 
   return (

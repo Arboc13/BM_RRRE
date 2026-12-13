@@ -18,8 +18,9 @@ export function formatDays(days: number[]): string {
 export const formatWindow = (h: Pick<Habit, 'fromHour' | 'toHour'>): string => `${pad(h.fromHour)}:00–${pad(h.toHour % 24)}:00`;
 
 export function formatMinutes(total: number): string {
-  const h = Math.floor(total / 60);
-  const m = Math.round(total % 60);
+  const rounded = Math.max(0, Math.round(total));
+  const h = Math.floor(rounded / 60);
+  const m = rounded % 60;
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }

@@ -4,6 +4,8 @@
 
 Proiectul echipei **BM_RRRE** la **Hermes Hackathon** (decembrie 2026), tema **Digital Wellbeing**. Ideea pornește de la documentul lui Darius.
 
+Numele produsului e acum **OutThere**, cu un hamster ca mascotă (titlul site-ului și aplicația Android). În repo și în docs a rămas numele de lucru, Offline Club.
+
 Offline Club e o aplicație web pentru studenții și tinerii de 18–25 de ani din Cluj, care le înlocuiește obiceiurile de pe telefon cu activități sociale reale. O aplicație mică de Android află pe ce aplicații stai și la ce ore. Site-ul creează apoi automat activități 1 la 1 sau în grup pentru oamenii care au același obicei în același interval.
 
 **Exemplu:** șase oameni din același cartier se joacă pe telefon între 18:00 și 20:00. Aplicația le propune „Seară de board games, joi 18:30, la o cafenea din apropiere”.
@@ -15,12 +17,12 @@ Offline Club e o aplicație web pentru studenții și tinerii de 18–25 de ani 
 1. **Îți faci cont pe site:** hobby-uri, oraș, gen, stil social, ora până la care poți participa la activități și un chestionar scurt despre obiceiuri.
 2. **Conectezi telefonul:** instalezi aplicația Android, introduci codul de conectare de pe site și dai acces la datele de utilizare.
 3. **Site-ul îți află obiceiurile**, de exemplu „Jocuri, luni–joi, 18:00–20:00”, din istoricul pe care telefonul îl are deja.
-4. **Primești 5 activități pe zi**, fiecare la ora unui obicei al tău.
+4. **Primești 5 activități pe zi**, fiecare la ora unui obicei al tău. Acum activitățile vin din intervalele săptămânale din `supabase/seed_v2.sql`; generatorul automat e planificat (OC26).
 5. **Te înscrii.** Activitatea se confirmă când se adună minimul de participanți; altfel se anulează cu 3 ore înainte.
 6. **Vă întâlniți** și confirmați prezența cu un cod de 4 cifre.
 7. **După:** impresii, prieteni noi și timpul câștigat, afișat pe profil.
 
-Detalii în [fluxul utilizatorului](docs/flux.md). Modelul vizual al listei aprobate de echipă e pagina **`/demo3`** din site (OC31, pe branch-ul lui până la merge).
+Detalii în [fluxul utilizatorului](docs/flux.md). Modelul vizual al listei aprobate de echipă e pagina **`/demo3`** din site (OC31).
 
 ---
 
@@ -45,7 +47,7 @@ Detalii în [fluxul utilizatorului](docs/flux.md). Modelul vizual al listei apro
 | Parte | Tehnologie |
 |---|---|
 | Site | Next.js + Tailwind, PWA, deploy pe Vercel, teste cu Vitest |
-| Backend | Supabase (`@supabase/supabase-js`): autentificare cu email, Postgres cu RLS, funcții pentru generator |
+| Backend | Supabase (`@supabase/supabase-js`): autentificare cu email, Postgres cu RLS, funcții SQL (înscriere, cod de 4 cifre, sugestii, bănuți) |
 | Android | Kotlin, UsageStatsManager, WorkManager (`androidx.work`) |
 
 ## Structura folderului
@@ -59,7 +61,10 @@ offline-club/
 ├── supabase/
 │   ├── README.md      ← cum aplici migrările + note pentru cod
 │   ├── migrations/    ← schema bazei de date (doar fișiere noi, nu modificăm migrările vechi)
-│   └── seed.sql       ← date de demo
+│   ├── seed.sql       ← persoanele de demo (v1)
+│   ├── SEED.md        ← ce conține seed.sql
+│   ├── seed_v2.sql    ← locuri, activități pe 7 zile și sugestiile zilei (feed-ul v2)
+│   └── SEED_V2.md     ← ce conține seed_v2.sql
 └── .env.example       ← numele variabilelor de mediu, fără valori
 ```
 
@@ -75,9 +80,12 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-**Baza de date:** migrările se aplică în ordine, din dashboard-ul Supabase sau cu CLI-ul. Pașii sunt în [`supabase/README.md`](supabase/README.md).
+**Baza de date:** din dashboard-ul Supabase (SQL Editor) sau cu CLI-ul, în ordinea asta:
+1. toate migrările din `supabase/migrations/`, în ordinea numerelor din nume ([`supabase/README.md`](supabase/README.md));
+2. `supabase/seed.sql`: persoanele de demo ([`SEED.md`](supabase/SEED.md)); opțional, dar cu el activitățile au deja participanți;
+3. `supabase/seed_v2.sql`: locurile, activitățile și sugestiile zilei ([`SEED_V2.md`](supabase/SEED_V2.md)). Fără el, `/feed` e gol. Rulează-l din nou în fiecare dimineață de demo și după ce îți faci cont nou.
 
-**Aplicația Android:** _de completat după OC3/OC7 (cum se instalează APK-ul prin cablu)._
+**Aplicația Android:** build și instalare prin cablu în [`android/README.md`](android/README.md).
 
 ## Echipa
 

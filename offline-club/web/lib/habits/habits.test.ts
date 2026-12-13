@@ -4,6 +4,7 @@ import {
   detectPhoneHabits,
   formatDays,
   formatHabit,
+  formatMinutes,
   habitCategoryOf,
   MAX_HABITS,
   phoneDays,
@@ -74,9 +75,28 @@ describe('detectPhoneHabits', () => {
     expect(detectPhoneHabits(rows({ app: GAME, category: 'game', weekdays: [5, 6], hours: [18, 19], minutes: 60 }), TODAY)).toEqual([]);
   });
 
-  it('averages over 14 days, so one heavy week alone is not a habit', () => {
+  it('averages over 14 days when 2 weeks of data exist, so one heavy week alone is not a habit', () => {
+    const baselineWeek1 = rows({ app: INSTAGRAM, weekdays: ALL_WEEK, hours: [12], minutes: 10, days: DAYS_14.slice(7) });
     const lastWeekOnly = rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [18, 19], minutes: 40, days: DAYS_14.slice(0, 7) });
-    expect(detectPhoneHabits(lastWeekOnly, TODAY)).toEqual([]);
+    expect(detectPhoneHabits([...baselineWeek1, ...lastWeekOnly], TODAY)).toEqual([]);
+  });
+
+  it('averages over the observed span for a new account with only 7 days of data', () => {
+    const sevenDays = rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [18, 19], minutes: 40, days: DAYS_14.slice(0, 7) });
+    const habits = detectPhoneHabits(sevenDays, TODAY);
+    expect(habits).toHaveLength(1);
+    expect(habits[0]).toMatchObject({ category: 'games', fromHour: 18, toHour: 20, avgMinutes: 80 });
+  });
+
+  it('detects habits crossing midnight (23:00–01:00)', () => {
+    const lateNight: ScreenTimeRow[] = [
+      ...rows({ app: TIKTOK, weekdays: MON_THU, hours: [23], minutes: 30 }),
+      ...rows({ app: TIKTOK, weekdays: [1, 2, 3, 4], hours: [0], minutes: 30 }),
+    ];
+    const habits = detectPhoneHabits(lateNight, TODAY);
+    expect(habits).toHaveLength(1);
+    expect(habits[0]).toMatchObject({ category: 'short-video', days: MON_THU, fromHour: 23, toHour: 25, avgMinutes: 60 });
+    expect(formatHabit(habits[0])).toBe('Video scurt, luni–joi, 23:00–01:00');
   });
 
   it('ignores rows older than 14 days or in the future', () => {
@@ -84,9 +104,11 @@ describe('detectPhoneHabits', () => {
     expect(detectPhoneHabits(old, TODAY)).toEqual([]);
   });
 
-  it('keeps one habit for a long block, not overlapping or touching windows', () => {
-    const habits = detectPhoneHabits(rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [18, 19, 20, 21], minutes: 50 }), TODAY);
-    expect(habits.filter((h) => h.category === 'games')).toHaveLength(1);
+  it('keeps one habit for a long 4h or 6h+ block, not splitting it into multiple habits', () => {
+    const fourHours = detectPhoneHabits(rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [18, 19, 20, 21], minutes: 50 }), TODAY);
+    expect(fourHours.filter((h) => h.category === 'games')).toHaveLength(1);
+    const sixHours = detectPhoneHabits(rows({ app: GAME, category: 'game', weekdays: ALL_WEEK, hours: [14, 15, 16, 17, 18, 19], minutes: 50 }), TODAY);
+    expect(sixHours.filter((h) => h.category === 'games')).toHaveLength(1);
   });
 
   it('returns at most 5 habits, the most frequent first', () => {
@@ -158,5 +180,14 @@ describe('formatDays', () => {
     expect(formatDays([5, 6])).toBe('sâmbătă și duminică');
     expect(formatDays([0, 2, 4])).toBe('luni, miercuri și vineri');
     expect(formatDays([2])).toBe('miercuri');
+  });
+});
+
+describe('formatMinutes', () => {
+  it('rounds total minutes before splitting hours so 119.6 becomes 2 h, not 1 h 60 min', () => {
+    expect(formatMinutes(119.6)).toBe('2 h');
+    expect(formatMinutes(59.6)).toBe('1 h');
+    expect(formatMinutes(100)).toBe('1 h 40 min');
+    expect(formatMinutes(0)).toBe('0 min');
   });
 });

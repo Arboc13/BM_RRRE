@@ -71,17 +71,15 @@ describe("trustWithoutFace", () => {
     expect(t.items.some((i) => i.key === "faceVerified")).toBe(false);
   });
 
-  it("subtracts no-shows (-15) and late withdrawals (-5), never below 0", () => {
+  it("subtracts no-shows (-15), late withdrawals (-5) and confirmed reports (-25), never below 0", () => {
     const t = trustWithoutFace({ verifiedActivitiesCount: 4, noShowCount: 1, lateWithdrawalsCount: 1 });
     expect(t.score).toBe(20 - 15 - 5);
     expect(t.items.find((i) => i.key === "lateWithdrawals")?.points).toBe(-5);
+    const reported = trustWithoutFace({ verifiedActivitiesCount: 6, positiveImpressionsCount: 7, confirmedReportsCount: 1 });
+    expect(reported.score).toBe(30 + 20 - 25);
+    expect(reported.items.find((i) => i.key === "confirmedReports")?.points).toBe(-25);
+    expect(trustWithoutFace({ verifiedActivitiesCount: 6, confirmedReportsCount: 1 }).score).toBe(5);
     expect(trustWithoutFace({ noShowCount: 3 }).score).toBe(0);
-  });
-
-  it("subtracts confirmed reports (-25), like private.compute_trust", () => {
-    const t = trustWithoutFace({ verifiedActivitiesCount: 6, positiveImpressionsCount: 7, confirmedReportsCount: 1 });
-    expect(t.score).toBe(30 + 20 - 25);
-    expect(t.items.find((i) => i.key === "confirmedReports")?.points).toBe(-25);
   });
 });
 
@@ -114,12 +112,13 @@ describe("time won", () => {
 
   it("sums every category into one weekday x hour grid", () => {
     const rows = [
+      { app_package: "com.google.android.gm", app_category: "productivity", day: "2026-11-30", hour: 9, minutes: 10 },
       { app_package: "com.zhiliaoapp.musically", day: "2026-12-07", hour: 22, minutes: 28 },
       { app_package: "com.roblox.client", app_category: "game", day: "2026-12-07", hour: 22, minutes: 14 },
       { app_package: "com.google.android.gm", app_category: "productivity", day: "2026-12-07", hour: 9, minutes: 30 },
     ];
     const grid = hourlyTotals(rows, "2026-12-12");
-    // 2026-12-07 is a Monday; it occurs twice in the 14 days, so the average halves.
+    // Data spans two Mondays (2026-11-30 and 2026-12-07), so the Monday average halves.
     expect(grid[0][22]).toBe(21);
     expect(grid[0][9]).toBe(0);
   });
@@ -145,6 +144,20 @@ describe("questionnaireHabits", () => {
       ],
     });
     expect(habits).toEqual([{ category: "streaming", fromHour: 21, toHour: 23, days: [0, 1, 2, 3, 4, 5, 6] }]);
+  });
+
+  it("accepts overnight windows like 22–02 and 22–00", () => {
+    const habits = questionnaireHabits({
+      categories: ["short-video", "games"],
+      time_windows: [
+        { category: "short-video", from_hour: 22, to_hour: 2, days: [1, 2, 3, 4] },
+        { category: "games", from_hour: 22, to_hour: 0, days: [5, 6] },
+      ],
+    });
+    expect(habits).toEqual([
+      { category: "short-video", fromHour: 22, toHour: 26, days: [0, 1, 2, 3] },
+      { category: "games", fromHour: 22, toHour: 24, days: [4, 5] },
+    ]);
   });
 
   it("is empty without answers", () => {
