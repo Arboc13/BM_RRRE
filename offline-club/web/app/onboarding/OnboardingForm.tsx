@@ -8,8 +8,8 @@ import { Card } from "../_ui/ui";
 import { alertError, inputClass, primaryButton, secondaryButton } from "../_ui/styles";
 import { Chip, Field, Toggle } from "./controls";
 import { loadOnboarding, saveOnboarding, UsernameTakenError, type Hobby } from "./data";
-import { toggleCategory } from "./questionnaire";
-import { HourStep, LessStep, PhoneStep, WhenStep } from "./QuestionnaireSteps";
+import { toggleApp } from "./questionnaire";
+import { AppsStep, DEFAULT_FREE_WINDOW, FreeStep, GoalStep, HourStep, WhenStep } from "./QuestionnaireSteps";
 import { SuccessScreen, SummaryCard } from "./Summary";
 import {
   approximate,
@@ -63,21 +63,29 @@ const STEPS: Step[] = [
   },
   { id: "unde", title: "Unde ești", fields: ["city", "location"], done: (f) => Boolean(f.city.trim()) },
   {
-    id: "telefon",
-    title: "Telefonul tău",
-    description: "Câteva întrebări scurte despre când stai pe telefon, ca să-ți propunem ceva mai bun de făcut atunci.",
-    fields: ["categories"],
-    done: (f) => f.categories.length > 0,
+    id: "aplicatii",
+    title: "Aplicații",
+    description: "Câteva întrebări scurte despre telefon, ca să-ți propunem ceva mai bun de făcut în timpul ăsta.",
+    // categories and wantLess are derived from the apps (toggleApp); their errors show on this step.
+    fields: ["targetApps", "categories", "wantLess"],
+    done: (f) => f.targetApps.length > 0,
+  },
+  { id: "obiectiv", title: "Obiectiv", fields: ["dailyGoalMinutes"], done: (f) => f.dailyGoalMinutes !== null },
+  {
+    id: "timp-liber",
+    title: "Timp liber",
+    fields: ["freeWindows"],
+    done: (f, v) => v && f.freeWindows.length > 0 && f.freeWindows.every((w) => w.days.length > 0),
   },
   {
     id: "cand",
-    title: "Când",
-    description: "Alege intervalul și zilele. Nu trebuie să fie exact, ne ajustăm după datele de pe telefon.",
+    title: "Când stai pe telefon",
+    description:
+      "Când stai de obicei pe aplicațiile alese? Nu trebuie să fie exact, ne ajustăm după datele de pe telefon.",
     fields: ["timeWindows"],
     done: hasAllWindows,
   },
-  { id: "mai-putin", title: "Mai puțin", fields: ["wantLess"], done: (f, v) => f.wantLess.length > 0 || v },
-  { id: "ora", title: "Până la ce oră", fields: ["maxActivityHour"], done: (_f, v) => v },
+  { id: "ora", title: "Ora limită", fields: ["maxActivityHour"], done: (_f, v) => v },
   {
     id: "stil",
     title: "Stil social",
@@ -137,7 +145,8 @@ export function OnboardingForm() {
       .then((data) => {
         if (!active) return;
         setHobbies(data.hobbies);
-        setForm(data.initial);
+        const initial = data.initial;
+        setForm(initial.freeWindows.length > 0 ? initial : { ...initial, freeWindows: [DEFAULT_FREE_WINDOW] });
         setSavedGender(data.initial.gender);
         setPhase(data.complete ? "complete" : "form");
       })
@@ -447,8 +456,16 @@ export function OnboardingForm() {
             </>
           )}
 
-          {current.id === "telefon" && (
-            <PhoneStep form={form} errors={errors} onToggle={(c) => setForm((f) => (f ? toggleCategory(f, c) : f))} />
+          {current.id === "aplicatii" && (
+            <AppsStep form={form} errors={errors} onToggle={(a) => setForm((f) => (f ? toggleApp(f, a) : f))} />
+          )}
+
+          {current.id === "obiectiv" && (
+            <GoalStep form={form} errors={errors} onChange={(m) => update("dailyGoalMinutes", m)} />
+          )}
+
+          {current.id === "timp-liber" && (
+            <FreeStep form={form} errors={errors} onChange={(w) => update("freeWindows", w)} />
           )}
 
           {current.id === "cand" && (
@@ -458,20 +475,6 @@ export function OnboardingForm() {
               onChange={(w) =>
                 setForm((f) =>
                   f ? { ...f, timeWindows: f.timeWindows.map((x) => (x.category === w.category ? w : x)) } : f,
-                )
-              }
-            />
-          )}
-
-          {current.id === "mai-putin" && (
-            <LessStep
-              form={form}
-              errors={errors}
-              onToggle={(c) =>
-                setForm((f) =>
-                  f
-                    ? { ...f, wantLess: f.wantLess.includes(c) ? f.wantLess.filter((x) => x !== c) : [...f.wantLess, c] }
-                    : f,
                 )
               }
             />
