@@ -21,6 +21,7 @@ import BonusBadge from "./BonusBadge";
 import ChallengeBanner from "./ChallengeBanner";
 import SuggestionCard from "./SuggestionCard";
 import { STATUS_BADGE, clampIndex, insteadOfText, optimisticJoin, slideAnnouncement, statusLabel } from "./present";
+import { GetAppCta } from "@/app/conectare/GetAppCta";
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready" };
 
@@ -325,7 +326,7 @@ function EmptyState({ onBonus }: { onBonus: () => void }) {
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-800">
                 1
               </span>
-              Conectează telefonul, ca să vedem când și cât îl folosești.
+              Instalează aplicația OutThere pe telefon, ca să vedem când și cât îl folosești.
             </li>
             <li className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-800">
@@ -336,9 +337,7 @@ function EmptyState({ onBonus }: { onBonus: () => void }) {
           </ol>
           <p className="text-sm text-stone-500">Dacă le-ai făcut deja, revino puțin mai târziu: sugestiile de azi sunt pe drum.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link href="/conectare" className={`${primaryButton} sm:w-auto`}>
-              Conectează telefonul
-            </Link>
+            <GetAppCta className={`${primaryButton} sm:w-auto`} />
             <Link href="/onboarding" className={`${secondaryButton} sm:w-auto`}>
               Completează profilul
             </Link>

@@ -1,20 +1,13 @@
 import type { Metadata } from "next";
 import { PageShell } from "../_ui/PageShell";
-import { PageTitle } from "../_ui/ui";
-import { PairingPanel } from "./PairingPanel";
+import { GetAppPanel } from "./GetAppPanel";
 
-export const metadata: Metadata = { title: "Conectează telefonul · Offline Club" };
+export const metadata: Metadata = { title: "Get the app · OutThere" };
 
-export default function ConnectPhonePage() {
+export default function GetAppPage() {
   return (
     <PageShell active="/conectare">
-      <PageTitle eyebrow="Telefonul tău" title="Conectează telefonul">
-        Aplicația de pe telefon ne spune când stai de obicei pe telefon, ca să-ți propunem activități exact la orele
-        acelea.
-      </PageTitle>
-      <div className="mt-8">
-        <PairingPanel />
-      </div>
+      <GetAppPanel />
     </PageShell>
   );
 }

@@ -1,11 +1,4 @@
-/** Pure helpers for /conectare: which pairing code to show and how fresh the phone data is. */
-
-export interface PairingCodeRow {
-  code: string;
-  expires_at: string;
-  used_at: string | null;
-  created_at: string;
-}
+/** Pure helpers for /conectare (Get the app): what the app still needs and how fresh the phone data is. */
 
 export interface DeviceRow {
   id: string;
@@ -23,13 +16,6 @@ export interface HourRow {
 
 /** After this many hours without new data the page warns that the phone stopped sending. */
 export const STALE_AFTER_HOURS = 3;
-
-/** The newest code that is unused and hasn't expired yet, or null. Codes are single use. */
-export function activeCode(codes: PairingCodeRow[], now: Date): PairingCodeRow | null {
-  const valid = codes.filter((c) => c.used_at === null && new Date(c.expires_at).getTime() > now.getTime());
-  valid.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return valid[0] ?? null;
-}
 
 /** "acum 5 min", "acum 3 h", "acum 2 zile", or "niciodată". */
 export function formatAgo(iso: string | null, now: Date): string {
@@ -79,24 +65,13 @@ export function formatMinutes(total: number): string {
   return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min`;
 }
 
-/** "expiră azi la 18:30" / "expiră pe 19 dec." */
-export function formatExpiry(expiresAt: string, now: Date): string {
-  const e = new Date(expiresAt);
-  if (localDay(e) === localDay(now)) {
-    return `expiră azi la ${String(e.getHours()).padStart(2, "0")}:${String(e.getMinutes()).padStart(2, "0")}`;
-  }
-  return `expiră pe ${e.getDate()} ${MONTHS[e.getMonth()]}`;
-}
+/** Poll the phone status once a minute; app events and coming back to the tab refresh it sooner. */
+export const POLL_MS = 60_000;
 
-/** Poll every 15 s while waiting for a phone to pair (the user watches the status), every 60 s once one is connected. */
-export const POLL_WAITING_MS = 15_000;
-export const POLL_CONNECTED_MS = 60_000;
+/** What the app still needs, inside the app: pairing (automatic after login), then usage access. */
+export type AppStep = "connecting" | "needs-access" | "ready";
 
-export function pollIntervalMs(connected: boolean): number {
-  return connected ? POLL_CONNECTED_MS : POLL_WAITING_MS;
-}
-
-/** Milliseconds until the code expires (0 if already expired), capped so it fits in setTimeout. */
-export function msUntilExpiry(expiresAt: string, now: Date): number {
-  return Math.min(Math.max(0, new Date(expiresAt).getTime() - now.getTime()), 2_147_483_647);
+export function appStep(paired: boolean, usageAccess: boolean): AppStep {
+  if (!usageAccess) return "needs-access";
+  return paired ? "ready" : "connecting";
 }

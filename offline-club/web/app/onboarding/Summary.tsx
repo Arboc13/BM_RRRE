@@ -8,6 +8,7 @@ import { primaryButton, secondaryButton } from "../_ui/styles";
 import { suggestionSummary } from "./questionnaire";
 import { CATEGORY_ICONS, HOUR_LABELS } from "./QuestionnaireSteps";
 import type { OnboardingInput, SocialStyle } from "./validate";
+import { GetAppCta } from "@/app/conectare/GetAppCta";
 
 export const STYLE_LABELS: Record<SocialStyle, string> = {
   introvert: "Introvertit",
@@ -76,16 +77,14 @@ export function SuccessScreen({
           {sentence ?? "Îți propunem activități la orele la care stai de obicei pe telefon."}
         </p>
         <p className="text-sm text-stone-500">
-          Conectează telefonul ca să le potrivim după obiceiurile tale reale, nu doar după chestionar.
+          Instalează aplicația pe telefon ca să le potrivim după obiceiurile tale reale, nu doar după chestionar.
         </p>
       </div>
       <div className="flex flex-col gap-3">
         <Link href="/feed" className={primaryButton}>
           Vezi activitățile de azi
         </Link>
-        <Link href="/conectare" className={secondaryButton}>
-          Conectează telefonul
-        </Link>
+        <GetAppCta className={secondaryButton} />
         <button
           type="button"
           className="text-sm font-semibold text-stone-600 underline-offset-4 hover:underline"

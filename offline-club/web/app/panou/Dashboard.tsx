@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PencilIcon, PhoneIcon, PhoneOffIcon, SparkleIcon } from "@/app/_ui/icons";
-import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   buildHabitProfile,
@@ -33,6 +32,7 @@ import {
 import { Card, CardTitle, Confetti } from "../_ui/ui";
 import { alertError, alertInfo, primaryButton } from "../_ui/styles";
 import { appItems, categoryItems, HourBars, RankBars, WeekHeatmap } from "./charts";
+import { GetAppCta } from "@/app/conectare/GetAppCta";
 
 const PAGE = 1000;
 
@@ -158,9 +158,9 @@ export function Dashboard() {
           <span className="oc-bob text-6xl" aria-hidden><PhoneOffIcon /></span>
           <h2 className="text-xl font-bold">Niciun telefon conectat</h2>
           <p className="max-w-md text-stone-600">
-            Conectează telefonul ca să vezi aici cât timp stai pe el, pe ore și pe aplicații. Datele le vezi doar tu.
+            Instalează aplicația pe telefon și intră în cont ca să vezi aici cât timp stai pe el, pe ore și pe aplicații. Datele le vezi doar tu.
           </p>
-          <Link href="/conectare" className={`${primaryButton} mt-2 sm:w-auto`}>Conectează telefonul</Link>
+          <GetAppCta className={`${primaryButton} mt-2 sm:w-auto`} />
         </Card>
         {habitsCard}
       </div>
