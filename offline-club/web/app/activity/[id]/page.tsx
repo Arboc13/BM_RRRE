@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageShell } from "../../_ui/PageShell";
+import { ActivityChat } from "./ActivityChat";
 import { ActivityView } from "./ActivityView";
 
 export const metadata: Metadata = { title: "Activitate · Offline Club" };
@@ -11,6 +12,7 @@ export default function ActivityPage() {
     <PageShell active="/activity">
       <Suspense fallback={<DetailSkeleton />}>
         <ActivityView />
+        <ActivityChat />
       </Suspense>
     </PageShell>
   );
