@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "../_ui/ui";
 import { alertError, inputClass, primaryButton, secondaryButton } from "../_ui/styles";
 import { Chip, Field, Toggle } from "./controls";
-import { loadOnboarding, saveOnboarding, type Hobby } from "./data";
+import { loadOnboarding, saveOnboarding, UsernameTakenError, type Hobby } from "./data";
 import { toggleCategory } from "./questionnaire";
 import { HourStep, LessStep, PhoneStep, WhenStep } from "./QuestionnaireSteps";
 import { SuccessScreen, SummaryCard } from "./Summary";
@@ -17,6 +17,7 @@ import {
   maxBirthDate,
   MAX_CITY,
   MAX_FIRST_NAME,
+  MAX_LAST_NAME,
   toIsoDate,
   validateOnboarding,
   type Gender,
@@ -56,8 +57,9 @@ const STEPS: Step[] = [
   {
     id: "despre",
     title: "Despre tine",
-    fields: ["firstName", "birthDate", "gender"],
-    done: (f) => Boolean(f.firstName.trim() && f.birthDate && f.gender),
+    fields: ["firstName", "lastName", "username", "phone", "birthDate", "gender"],
+    done: (f) =>
+      Boolean(f.firstName.trim() && f.lastName.trim() && f.username.trim() && f.phone.trim() && f.birthDate && f.gender),
   },
   { id: "unde", title: "Unde ești", fields: ["city", "location"], done: (f) => Boolean(f.city.trim()) },
   {
@@ -262,8 +264,13 @@ export function OnboardingForm() {
     try {
       await saveOnboarding(getSupabaseBrowserClient(), userId, form);
       setPhase("saved");
-    } catch {
-      setSaveError("Nu am putut salva profilul. Verifică datele și încearcă din nou.");
+    } catch (err) {
+      if (err instanceof UsernameTakenError) {
+        goTo(0);
+        setErrors({ username: err.message });
+      } else {
+        setSaveError("Nu am putut salva profilul. Verifică datele și încearcă din nou.");
+      }
     } finally {
       setSaving(false);
     }
@@ -312,6 +319,44 @@ export function OnboardingForm() {
                   maxLength={MAX_FIRST_NAME}
                   autoComplete="given-name"
                   onChange={(e) => update("firstName", e.target.value)}
+                />
+              </Field>
+              <Field id="lastName" label="Nume" hint="Ceilalți văd doar prenumele." error={errors.lastName}>
+                <input
+                  id="input-lastName"
+                  className={inputClass}
+                  value={form.lastName}
+                  maxLength={MAX_LAST_NAME}
+                  autoComplete="family-name"
+                  onChange={(e) => update("lastName", e.target.value)}
+                />
+              </Field>
+              <Field
+                id="username"
+                label="Nume de utilizator"
+                hint="Doar litere mici, cifre, punct și _, 3–20 de caractere."
+                error={errors.username}
+              >
+                <input
+                  id="input-username"
+                  className={inputClass}
+                  value={form.username}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(e) => update("username", e.target.value)}
+                />
+              </Field>
+              <Field id="phone" label="Telefon" hint="Nu îl arătăm nimănui." error={errors.phone}>
+                <input
+                  id="input-phone"
+                  type="tel"
+                  inputMode="tel"
+                  className={inputClass}
+                  value={form.phone}
+                  autoComplete="tel"
+                  placeholder="07xx xxx xxx"
+                  onChange={(e) => update("phone", e.target.value)}
                 />
               </Field>
               <Field
@@ -521,7 +566,8 @@ export function OnboardingForm() {
                     De pe telefon primim doar aplicația, categoria ei, ziua, ora și minutele: numele doar pentru primele
                     10 aplicații, restul adunate pe categorii. Niciodată mesaje, conținut sau locație. Răspunsurile la
                     chestionar și datele de pe telefon le vezi doar tu și poți deconecta telefonul sau cere ștergerea
-                    contului oricând.
+                    contului oricând. Păstrăm și numele complet și numărul de telefon: le vezi doar tu și nu le arătăm
+                    niciodată altor oameni.
                   </span>
                 </span>
               </label>
