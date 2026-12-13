@@ -6,6 +6,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   POINT_REASONS,
   REWARDS,
+  claimStreakCelebration,
   daysWord,
   describeEvent,
   isMilestone,
@@ -16,11 +17,12 @@ import {
   summarizePoints,
   type PointsData,
   type PointsSummary,
-  type TrailDay,
+  type StreakCelebrationData,
 } from "@/lib/points";
 import { Card, CardTitle, Confetti } from "../_ui/ui";
 import { PeopleIcon, TrophyIcon } from "../_ui/icons";
 import { useCountUp } from "./parts";
+import { Flame, StreakCelebration, TrailStep } from "./streak";
 
 /** A bănuț: a small coin in the hamster's colours. Sized by its class (1em by default). */
 export function Coin({ className = "h-[1em] w-[1em]" }: { className?: string }) {
@@ -30,71 +32,6 @@ export function Coin({ className = "h-[1em] w-[1em]" }: { className?: string }) 
       <circle cx="12" cy="12" r="6" fill="none" stroke="var(--color-outline)" strokeWidth="1.5" opacity="0.45" />
       <path d="M9 8.5c1.6-1.2 4.4-1.2 6 0" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
     </svg>
-  );
-}
-
-/** A small flame for the streak of days in a row (no emoji, OC46). */
-function Flame({ className = "h-[1em] w-[1em]", lit = true }: { className?: string; lit?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className={`inline-block shrink-0 ${className}`}>
-      <path
-        d="M12 2.5c.6 3.2 4.5 5.4 4.5 10a4.5 4.5 0 0 1-9 0c0-2 .9-3.4 2-4.5.2 1.6 1 2.6 2 3 0-3.2-1-5.9.5-8.5Z"
-        fill={lit ? "var(--color-fur)" : "#e7e5e4"}
-        stroke={lit ? "var(--color-outline)" : "#a8a29e"}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M12 13.5c1.4 1 2 2.1 2 3.2a2 2 0 0 1-4 0c0-1.2.8-2.2 2-3.2Z" fill={lit ? "var(--color-butter)" : "#fafaf9"} />
-    </svg>
-  );
-}
-
-/** A hamster paw print: one pad and four toes. Takes the text colour. */
-function Paw({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className={`shrink-0 ${className}`} fill="currentColor">
-      <ellipse cx="12" cy="15.5" rx="5" ry="4.2" />
-      <circle cx="6.2" cy="9.6" r="1.9" />
-      <circle cx="9.7" cy="6.4" r="2" />
-      <circle cx="14.3" cy="6.4" r="2" />
-      <circle cx="17.8" cy="9.6" r="1.9" />
-    </svg>
-  );
-}
-
-/** One day of the paw trail: a paw if you went out, a dashed ring for today if not yet, else empty. */
-function TrailStep({ day, first }: { day: TrailDay; first: boolean }) {
-  const label = day.out ? "ai ieșit" : day.isToday ? "încă nu ai ieșit" : "fără ieșire";
-  return (
-    <li className="flex flex-col items-center gap-1">
-      <span className={`text-[11px] font-semibold ${day.isToday ? "text-ink" : "text-stone-400"}`}>
-        {day.isToday ? "Azi" : day.weekday}
-      </span>
-      <span className="relative flex h-9 w-full items-center justify-center">
-        {day.joined && (
-          // The chain to the day before; on the first day only a stub, for the streak before it.
-          <span
-            aria-hidden
-            className={`absolute right-1/2 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-fur/70 ${first ? "w-1/2" : "w-full"}`}
-          />
-        )}
-        {day.out ? (
-          <span
-            key={`${day.key}-out`}
-            className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-outline bg-fur text-outline ${day.isToday ? "oc-pop" : ""}`}
-          >
-            <Paw />
-          </span>
-        ) : day.isToday ? (
-          <span className="oc-pulse relative h-8 w-8 rounded-full border-2 border-dashed border-fur bg-white" />
-        ) : (
-          <span className="relative h-8 w-8 rounded-full bg-white/80" />
-        )}
-      </span>
-      <span className="sr-only">
-        {day.isToday ? "azi" : day.key}: {label}
-      </span>
-    </li>
   );
 }
 
@@ -218,7 +155,10 @@ function StreakAndMeetups({ summary }: { summary: PointsSummary }) {
   );
 }
 
-type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; data: PointsData; summary: PointsSummary };
+type State =
+  | { kind: "loading" }
+  | { kind: "error" }
+  | { kind: "ready"; data: PointsData; summary: PointsSummary; celebration: StreakCelebrationData | null };
 
 const HISTORY_SHORT = 5;
 const DATE = new Intl.DateTimeFormat("ro-RO", { day: "numeric", month: "short" });
@@ -229,8 +169,16 @@ export function PointsCard() {
 
   useEffect(() => {
     let active = true;
-    loadPoints(getSupabaseBrowserClient()).then(
-      (data) => active && setState({ kind: "ready", data, summary: summarizePoints(data.events, new Date()) }),
+    const supabase = getSupabaseBrowserClient();
+    Promise.all([loadPoints(supabase), supabase.auth.getSession()]).then(
+      ([data, { data: auth }]) => {
+        if (!active) return;
+        const summary = summarizePoints(data.events, new Date());
+        // OC75: the streak animation, once, if the streak went up since you last saw it.
+        const userId = auth.session?.user.id;
+        const celebration = userId ? claimStreakCelebration(userId, summary) : null;
+        setState({ kind: "ready", data, summary, celebration });
+      },
       () => active && setState({ kind: "error" }),
     );
     return () => {
@@ -238,7 +186,15 @@ export function PointsCard() {
     };
   }, []);
 
-  if (state.kind === "ready") return <PointsView data={state.data} summary={state.summary} />;
+  if (state.kind === "ready") {
+    const { celebration } = state;
+    return (
+      <>
+        {celebration && <StreakCelebration {...celebration} onClose={() => setState({ ...state, celebration: null })} />}
+        <PointsView data={state.data} summary={state.summary} />
+      </>
+    );
+  }
   return (
     <Card labelledBy="points-title">
       <CardTitle id="points-title">Bănuți</CardTitle>
