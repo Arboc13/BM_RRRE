@@ -4,7 +4,6 @@
  * Streak pieces shared by the points card and the celebration (OC75): the flame, the paw trail, and
  * the full-screen animation that plays once when the streak goes up.
  */
-import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { daysWord, isMilestone, streakBonus, type StreakCelebrationData, type TrailDay } from "@/lib/points";
@@ -14,19 +13,71 @@ import { Confetti } from "../_ui/ui";
 // oc-pop, oc-pulse and the confetti; real pages get it from PageShell, this keeps it self-contained.
 import "../_ui/motion.css";
 
-/** A flame for the streak of days in a row (no emoji, OC46). Grey until you went out today. */
-export function Flame({ className = "h-[1em] w-[1em]", lit = true }: { className?: string; lit?: boolean }) {
+/** The flame in three layers (outer, middle, core), drawn on a 100 × 116 box. */
+const FLAME = {
+  outer: "M50 6C54 26 72 34 80 56C88 80 74 108 50 110C26 108 12 88 18 64C22 50 30 42 34 34C36 46 40 52 46 54C42 38 42 22 50 6Z",
+  middle: "M50 40C54 54 66 60 68 76C70 92 60 102 50 102C40 102 30 94 32 80C33 70 40 64 44 58C46 66 48 68 50 70C48 60 47 50 50 40Z",
+  core: "M50 66C54 74 60 80 60 88C60 96 55 100 50 100C45 100 40 96 40 88C40 82 45 76 50 66Z",
+};
+const LIT = { outer: "var(--color-fur)", middle: "#ffc86b", core: "#fff4c7", stroke: "var(--color-outline)" };
+const ASH = { outer: "#e7e5e4", middle: "#efedeb", core: "#fafaf9", stroke: "#a8a29e" };
+
+/** Each layer sways on its own rhythm, from its base, so the flame looks alive. */
+const FLAME_CSS = `
+.oc75-fl { transform-box: fill-box; transform-origin: 50% 100%; }
+.oc75-fl-a { animation: oc75-fl-a 1.9s ease-in-out infinite; }
+.oc75-fl-b { animation: oc75-fl-b 1.3s ease-in-out infinite; }
+.oc75-fl-c { animation: oc75-fl-c .9s ease-in-out infinite; }
+@keyframes oc75-fl-a {
+  0%, 100% { transform: none }
+  25% { transform: scale(.97, 1.04) skewX(-2deg) }
+  50% { transform: scale(1.02, .98) skewX(1.5deg) }
+  75% { transform: scale(.98, 1.03) skewX(-1deg) }
+}
+@keyframes oc75-fl-b {
+  0%, 100% { transform: none }
+  33% { transform: scale(1.05, .94) skewX(3deg) }
+  66% { transform: scale(.95, 1.07) skewX(-3deg) }
+}
+@keyframes oc75-fl-c { 0%, 100% { transform: none } 50% { transform: scale(.88, 1.12) } }
+@media (prefers-reduced-motion: reduce) { .oc75-fl { animation: none !important } }
+`;
+
+/**
+ * A flame for the streak of days in a row (no emoji, OC46). Grey until you went out today; with
+ * flicker, a lit flame keeps moving.
+ */
+export function Flame({
+  className = "h-[1em] w-[1em]",
+  lit = true,
+  flicker = false,
+}: {
+  className?: string;
+  lit?: boolean;
+  flicker?: boolean;
+}) {
+  const c = lit ? LIT : ASH;
+  const moving = flicker && lit;
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={`inline-block shrink-0 ${className}`}>
-      <path
-        d="M12 2.5c.6 3.2 4.5 5.4 4.5 10a4.5 4.5 0 0 1-9 0c0-2 .9-3.4 2-4.5.2 1.6 1 2.6 2 3 0-3.2-1-5.9.5-8.5Z"
-        fill={lit ? "var(--color-fur)" : "#e7e5e4"}
-        stroke={lit ? "var(--color-outline)" : "#a8a29e"}
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M12 13.5c1.4 1 2 2.1 2 3.2a2 2 0 0 1-4 0c0-1.2.8-2.2 2-3.2Z" fill={lit ? "var(--color-butter)" : "#fafaf9"} />
-    </svg>
+    <>
+      {moving && (
+        <style href="oc75-flame" precedence="medium">
+          {FLAME_CSS}
+        </style>
+      )}
+      <svg viewBox="0 0 100 116" aria-hidden className={`inline-block shrink-0 overflow-visible ${className}`}>
+        <path
+          d={FLAME.outer}
+          fill={c.outer}
+          stroke={c.stroke}
+          strokeWidth="5"
+          strokeLinejoin="round"
+          className={moving ? "oc75-fl oc75-fl-a" : undefined}
+        />
+        <path d={FLAME.middle} fill={c.middle} className={moving ? "oc75-fl oc75-fl-b" : undefined} />
+        <path d={FLAME.core} fill={c.core} className={moving ? "oc75-fl oc75-fl-c" : undefined} />
+      </svg>
+    </>
   );
 }
 
@@ -86,7 +137,7 @@ export function TrailStep({ day, first, stamp = false }: { day: TrailDay; first:
 }
 
 /** When each beat of the celebration starts, in seconds. */
-const T = { flame: 0.1, hamster: 0.35, flip: 0.95, words: 1.15, bonus: 1.3, trail: 1.4, chain: 1.65, stamp: 1.8, button: 2.1 };
+const T = { flame: 0.1, flip: 0.95, words: 1.15, bonus: 1.3, trail: 1.4, chain: 1.65, stamp: 1.8, button: 2.1 };
 
 const CSS = `
 @keyframes oc75-fade { from { opacity: 0 } }
@@ -124,24 +175,32 @@ const CSS = `
   100% { transform: none }
 }
 @keyframes oc75-chain { from { transform: scaleX(0) } }
-@keyframes oc75-bob { 0%, 100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-6px) rotate(4deg) } }
+@keyframes oc75-ignite {
+  from { clip-path: inset(100% -30% -30% -30%) }
+  to { clip-path: inset(-30% -30% -30% -30%) }
+}
+@keyframes oc75-ash-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes oc75-glow-in { from { opacity: 0; transform: scale(.6) } }
+@keyframes oc75-breathe { 0%, 100% { opacity: 1; transform: none } 50% { opacity: .6; transform: scale(1.08) } }
 @media (prefers-reduced-motion: reduce) { .oc75-a { animation: none !important } }
 `;
 
 const rise = (delay: number): CSSProperties => ({ animation: `oc75-rise .5s ${delay}s cubic-bezier(.2,.8,.2,1) both` });
 
-/** Sparks off the flame when the number turns over. Fixed, so every render looks the same. */
+/** Sparks rising off the flame from the moment it lights, then on and on. Fixed values, so every render looks the same. */
 const EMBERS = Array.from({ length: 12 }, (_, i) => ({
-  dx: Math.round(Math.cos((i / 12) * Math.PI * 2) * (40 + (i % 3) * 22)),
-  dy: -90 - ((i * 23) % 70),
-  size: 6 + (i % 3) * 2,
-  color: ["var(--color-fur)", "var(--color-butter)", "var(--color-blush)"][i % 3],
-  delay: T.flip + (i % 6) * 0.04,
+  dx: ((i * 37) % 70) - 35,
+  dy: -80 - ((i * 23) % 60),
+  size: 4 + (i % 3) * 2,
+  color: ["var(--color-fur)", "#ffc86b", "var(--color-blush)"][i % 3],
+  duration: 1.3 + (i % 4) * 0.25,
+  delay: T.flip + (i % 6) * 0.07,
 }));
 
 /**
- * Full screen, once, when the streak goes up: the flame pops in, the number turns over from the
- * old streak to the new one with sparks and confetti, today's paw is stamped on the trail, and
+ * Full screen, once, when the streak goes up: the grey flame pops in and catches fire as the number
+ * turns over from the old streak to the new one, with sparks and confetti; the flame keeps
+ * flickering, today's paw is stamped on the trail, and
  * "Continuă" closes it. With reduced motion it simply shows the end state.
  */
 export function StreakCelebration({ from, to, trail, onClose }: StreakCelebrationData & { onClose: () => void }) {
@@ -180,22 +239,45 @@ export function StreakCelebration({ from, to, trail, onClose }: StreakCelebratio
     >
       <style>{CSS}</style>
       <div className="relative mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-        <div className="relative flex h-44 w-44 items-center justify-center">
+        <div className="relative flex h-48 w-48 items-center justify-center">
+          {/* A warm glow that comes on with the fire and keeps breathing. */}
           <span
             aria-hidden
-            className="oc75-a absolute inset-4 rounded-full bg-butter opacity-0"
+            className="oc75-a absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgb(253_162_69/0.45)_0%,rgb(253_230_138/0.35)_45%,transparent_70%)]"
+            style={{
+              animation: `oc75-glow-in .6s ${T.flip}s ease-out both, oc75-breathe 2.2s ${T.flip + 0.6}s ease-in-out infinite`,
+            }}
+          />
+          {/* One ring of light when it catches. */}
+          <span
+            aria-hidden
+            className="oc75-a absolute inset-6 rounded-full bg-butter opacity-0"
             style={{ animation: `oc75-glow .9s ${T.flip}s ease-out both` }}
           />
           <div className="oc75-a" style={{ animation: `oc75-flame-in .7s ${T.flame}s cubic-bezier(.2,.8,.2,1) both` }}>
             <div className="oc75-a" style={{ animation: `oc75-flare .6s ${T.flip}s ease-in-out both` }}>
-              <Flame className="h-40 w-40 drop-shadow-[0_10px_18px_rgb(122_62_18/0.25)]" />
+              {/* Grey first (not lit yet today), then the fire climbs up it as the number turns over. */}
+              <div className="relative h-44 w-[9.5rem]">
+                <div
+                  className="oc75-a absolute inset-0 opacity-0"
+                  style={{ animation: `oc75-ash-out .2s ${T.flip + 0.4}s linear both` }}
+                >
+                  <Flame className="h-full w-full" lit={false} />
+                </div>
+                <div
+                  className="oc75-a absolute inset-0"
+                  style={{ animation: `oc75-ignite .5s ${T.flip - 0.05}s cubic-bezier(.3,.7,.3,1) both` }}
+                >
+                  <Flame className="h-full w-full drop-shadow-[0_10px_18px_rgb(122_62_18/0.25)]" lit flicker />
+                </div>
+              </div>
             </div>
           </div>
           {EMBERS.map((e, i) => (
             <span
               key={i}
               aria-hidden
-              className="oc75-a absolute left-1/2 top-1/2 rounded-full opacity-0"
+              className="oc75-a absolute left-1/2 top-[30%] rounded-full opacity-0"
               style={
                 {
                   width: e.size,
@@ -203,17 +285,12 @@ export function StreakCelebration({ from, to, trail, onClose }: StreakCelebratio
                   backgroundColor: e.color,
                   "--dx": `${e.dx}px`,
                   "--dy": `${e.dy}px`,
-                  animation: `oc75-ember 1.1s ${e.delay}s ease-out both`,
+                  animation: `oc75-ember ${e.duration}s ${e.delay}s ease-out infinite`,
                 } as CSSProperties
               }
             />
           ))}
           {burst && <Confetti pieces={36} />}
-          <div className="oc75-a absolute -right-14 bottom-0" style={rise(T.hamster)}>
-            <div className="oc75-a" style={{ animation: "oc75-bob 2.4s 1s ease-in-out infinite" }}>
-              <Image src="/brand/hamster-wave.png" alt="" width={420} height={515} className="h-24 w-auto" />
-            </div>
-          </div>
         </div>
 
         <h2 id="streak-up-title" className="flex flex-col items-center">

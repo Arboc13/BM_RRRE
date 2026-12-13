@@ -63,7 +63,7 @@ function StreakPanel({ summary }: { summary: PointsSummary }) {
       {celebrate && <Confetti key={`confetti-${days}`} pieces={24} />}
       <div className="flex items-center gap-3">
         <span key={`flame-${days}-${outingToday}`} className={outingToday ? "oc-pop" : ""}>
-          <Flame className="h-12 w-12" lit={outingToday} />
+          <Flame className="h-12 w-12" lit={outingToday} flicker />
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex items-baseline gap-1.5">
