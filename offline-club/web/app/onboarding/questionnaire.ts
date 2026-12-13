@@ -133,11 +133,13 @@ export function toggleApp<S extends QuestionnaireState & { targetApps: TargetApp
   const targetApps = state.targetApps.includes(appId)
     ? state.targetApps.filter((a) => a !== appId)
     : [...state.targetApps, appId];
-  const wanted = [...new Set(targetApps.map(appCategory))];
+  const c = appCategory(appId);
+  const used = targetApps.some((a) => appCategory(a) === c);
   let next: S = { ...state, targetApps };
-  for (const c of state.categories) if (!wanted.includes(c)) next = toggleCategory(next, c);
-  for (const c of wanted) if (!next.categories.includes(c)) next = toggleCategory(next, c);
-  return { ...next, wantLess: [...next.categories] };
+  // Only the toggled app's category changes, so categories saved before OC72 keep their windows.
+  if (used !== next.categories.includes(c)) next = toggleCategory(next, c);
+  if (used && !next.wantLess.includes(c)) next = { ...next, wantLess: [...next.wantLess, c] };
+  return next;
 }
 
 export function toggleDay(days: number[], day: number): number[] {

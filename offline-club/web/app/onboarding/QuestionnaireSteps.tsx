@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChatIcon, GamepadIcon, HeadphonesIcon, PhoneIcon, TvIcon } from "@/app/_ui/icons";
 import { HABIT_CATEGORY_LABELS, type HabitCategory } from "@/lib/habits";
 import { alertInfo, inputClass, secondaryButton } from "../_ui/styles";
@@ -157,6 +157,7 @@ export function GoalStep({
               setHours(e.target.value);
               onChange(hoursToGoal(e.target.value));
             }}
+            onBlur={() => goal !== null && setHours(String(goal / 60))}
           />
         </Field>
       )}
@@ -291,6 +292,7 @@ export function FreeStep({
   onChange: (windows: FreeWindow[]) => void;
 }) {
   const windows = form.freeWindows;
+  const addRef = useRef<HTMLButtonElement>(null);
   return (
     <Field
       id="freeWindows"
@@ -313,7 +315,11 @@ export function FreeStep({
               <button
                 type="button"
                 className="min-h-11 self-start text-sm font-semibold text-stone-600 underline-offset-4 hover:underline"
-                onClick={() => onChange(windows.filter((_, j) => j !== i))}
+                onClick={() => {
+                  onChange(windows.filter((_, j) => j !== i));
+                  // The clicked button unmounts: keep keyboard focus inside the step.
+                  addRef.current?.focus();
+                }}
               >
                 Șterge intervalul {i + 1}
               </button>
@@ -321,6 +327,7 @@ export function FreeStep({
           </WindowCard>
         ))}
         <button
+          ref={addRef}
           type="button"
           className={secondaryButton}
           onClick={() => onChange([...windows, { ...DEFAULT_FREE_WINDOW, days: [...DEFAULT_FREE_WINDOW.days] }])}

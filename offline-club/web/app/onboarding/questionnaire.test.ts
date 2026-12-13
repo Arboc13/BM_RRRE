@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { splitName } from "./data";
 import { APP_OVERRIDES, HABIT_CATEGORIES } from "@/lib/habits";
 import {
   DEFAULT_WINDOW,
@@ -84,6 +85,27 @@ describe("toggleApp", () => {
     const removed = toggleApp(s, "games");
     expect(removed.categories).toEqual(["short-video", "social"]);
     expect(removed.timeWindows.map((w) => w.category)).toEqual(["short-video", "social"]);
+  });
+
+  it("keeps categories saved before the apps step (no target_apps) and their windows", () => {
+    const legacy = {
+      targetApps: [] as TargetAppId[],
+      categories: ["games" as const],
+      timeWindows: [{ category: "games" as const, fromHour: 21, toHour: 23, days: [1, 2] }],
+      wantLess: [],
+    };
+    const s = toggleApp(legacy, "instagram");
+    expect(s.categories).toEqual(["games", "social"]);
+    expect(s.timeWindows[0]).toEqual(legacy.timeWindows[0]);
+    expect(s.wantLess).toEqual(["social"]);
+  });
+});
+
+describe("splitName", () => {
+  it("puts only the first word in the public first name", () => {
+    expect(splitName(" Ion  Popescu Ionescu ")).toEqual(["Ion", "Popescu Ionescu"]);
+    expect(splitName("Ana")).toEqual(["Ana", ""]);
+    expect(splitName("")).toEqual(["", ""]);
   });
 });
 

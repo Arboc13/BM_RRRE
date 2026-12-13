@@ -76,6 +76,12 @@ export interface OnboardingData {
   complete: boolean;
 }
 
+/** "Ion Popescu" -> ["Ion", "Popescu"]: only the first name is shown to others, so a full name must not land in it. */
+export function splitName(full: string): [string, string] {
+  const [first = "", ...rest] = full.trim().split(/\s+/);
+  return [first, rest.join(" ")];
+}
+
 export async function loadOnboarding(
   supabase: SupabaseClient,
   userId: string,
@@ -115,8 +121,8 @@ export async function loadOnboarding(
     hobbies: (hobbiesRes.data ?? []) as Hobby[],
     complete,
     initial: {
-      firstName: p?.first_name ?? p?.display_name ?? fallbackName,
-      lastName: p?.last_name ?? "",
+      firstName: p?.first_name ?? splitName(p?.display_name ?? fallbackName)[0],
+      lastName: p?.last_name ?? (p?.first_name ? "" : splitName(p?.display_name ?? fallbackName)[1]),
       username: p?.username ?? "",
       phone: p?.phone ?? "",
       birthDate: p?.birth_date ?? "",
