@@ -29,23 +29,31 @@ const ev = (over: Partial<PointEvent> = {}): PointEvent => ({
 });
 
 describe("REWARDS", () => {
-  it("has the values from the demo model (and the migration)", () => {
-    expect(REWARDS.verified_activity.points).toBe(30);
-    expect(REWARDS.first_meeting.points).toBe(10);
-    expect(REWARDS.impression_received.points).toBe(10);
-    expect(REWARDS.offline_week.points).toBe(20);
-    expect(REWARDS.screen_time_drop.points).toBe(15);
+  it("has the lowered values from OC75 (and the migration)", () => {
+    expect(REWARDS.verified_activity.points).toBe(20);
+    expect(REWARDS.first_meeting.points).toBe(5);
+    expect(REWARDS.impression_received.points).toBe(5);
+    expect(REWARDS.offline_week.points).toBe(10);
+    expect(REWARDS.screen_time_drop.points).toBe(10);
+  });
+
+  it("pays about 50 for a first outing of the week with 3 new people (it was 100)", () => {
+    const total =
+      REWARDS.verified_activity.points +
+      REWARDS.offline_week.points +
+      3 * (REWARDS.first_meeting.points + REWARDS.met_up.points) +
+      REWARDS.streak_day.points;
+    expect(total).toBe(53);
   });
 
   it("matches the amounts the migrations award", () => {
     const sql = (file: string) =>
       readFileSync(new URL(`../../../supabase/migrations/${file}`, import.meta.url), "utf8");
-    const oc49 = sql("20261212000014_points.sql");
+    // 0027 replaces every function that pays, so it holds all the current amounts.
     const oc75 = sql("20261212000027_meetups_streak.sql");
-    for (const reason of ["verified_activity", "first_meeting", "impression_received", "offline_week", "screen_time_drop"] as const) {
-      expect(oc49, reason).toMatch(new RegExp(`'${reason}', ${REWARDS[reason].points}\\b`));
+    for (const reason of ["verified_activity", "first_meeting", "impression_received", "offline_week", "screen_time_drop", "met_up"] as const) {
+      expect(oc75, reason).toMatch(new RegExp(`'${reason}', ${REWARDS[reason].points}\\b`));
     }
-    expect(oc75).toMatch(new RegExp(`'met_up', ${REWARDS.met_up.points}\\b`));
     expect(oc75).toMatch(
       new RegExp(`'streak_day', least\\(${REWARDS.streak_day.points} \\* [\\w.]+\\([^)]*\\), ${REWARDS.streak_day.upTo}\\)`),
     );
@@ -67,9 +75,9 @@ describe("REWARDS", () => {
   });
 
   it("pays more for meeting up with people and for days in a row", () => {
-    expect(REWARDS.met_up.points).toBe(5);
-    expect(REWARDS.streak_day.points).toBe(5);
-    expect(REWARDS.streak_day.upTo).toBe(25);
+    expect(REWARDS.met_up.points).toBe(2);
+    expect(REWARDS.streak_day.points).toBe(2);
+    expect(REWARDS.streak_day.upTo).toBe(10);
   });
 });
 
@@ -233,21 +241,21 @@ describe("summarizePoints", () => {
     const day = (ref: string, amount: number) => ev({ reason: "streak_day", amount, ref });
     const s = summarizePoints(
       [
-        ev({ reason: "met_up", amount: 5, ref: "a1:u2" }),
-        ev({ reason: "met_up", amount: 5, ref: "a1:u3" }),
-        ev({ reason: "met_up", amount: 5, ref: "a2:u2" }),
-        ev({ reason: "first_meeting", amount: 10, ref: "u2" }),
-        day("2026-12-01", 5),
-        day("2026-12-02", 10),
-        day("2026-12-03", 15),
-        day("2026-12-11", 5),
-        day("2026-12-12", 10),
+        ev({ reason: "met_up", amount: 2, ref: "a1:u2" }),
+        ev({ reason: "met_up", amount: 2, ref: "a1:u3" }),
+        ev({ reason: "met_up", amount: 2, ref: "a2:u2" }),
+        ev({ reason: "first_meeting", amount: 5, ref: "u2" }),
+        day("2026-12-01", 2),
+        day("2026-12-02", 4),
+        day("2026-12-03", 6),
+        day("2026-12-11", 2),
+        day("2026-12-12", 4),
       ],
       new Date(2026, 11, 13),
     );
-    expect(s.byReason.met_up).toEqual({ count: 3, points: 15 });
-    expect(s.byReason.streak_day).toEqual({ count: 5, points: 45 });
-    expect(s.balance).toBe(15 + 10 + 45);
+    expect(s.byReason.met_up).toEqual({ count: 3, points: 6 });
+    expect(s.byReason.streak_day).toEqual({ count: 5, points: 18 });
+    expect(s.balance).toBe(6 + 5 + 18);
     expect(s).toMatchObject({ meetups: 3, peopleMet: 1, streakDays: 2, bestStreakDays: 3, outingToday: false });
   });
 

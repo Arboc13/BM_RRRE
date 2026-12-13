@@ -1,23 +1,29 @@
--- Offline Club (OC75): extra bănuți for meeting up with people, and a streak of days in a row
--- with an outing.
+-- Offline Club (OC75): extra bănuți for meeting up with people, a streak of days in a row with an
+-- outing, and lower amounts for everything (an outing with 3 new people paid 100, now about 50).
 --
---   met_up       +5 for every person you were with at a verified activity (both of you confirmed
---                with the code), old friends too, not only new people. first_meeting (+10, once
---                per person ever, 0014) still stacks on top for someone new. At most 5 people
---                count per activity, and only activities that earned verified_activity (at most
---                3 a day), so a big group or swapping codes all day is not a points farm.
+--   met_up       +2 for every person you were with at a verified activity (both of you confirmed
+--                with the code), old friends too, not only new people. first_meeting (once per
+--                person ever) still stacks on top for someone new. At most 5 people count per
+--                activity, and only activities that earned verified_activity (at most 3 a day),
+--                so a big group or swapping codes all day is not a points farm.
 --                ref "<activity id>:<person id>".
 --   streak_day   one row per day (Bucharest time, the day the activity starts) with at least one
---                verified outing: +5 times the days in a row up to that day, at most +25
---                (day 1 +5, day 2 +10, ..., day 5 and after +25). ref "YYYY-MM-DD". The profile
+--                verified outing: +2 times the days in a row up to that day, at most +10
+--                (day 1 +2, day 2 +4, ..., day 5 and after +10). ref "YYYY-MM-DD". The profile
 --                counts the current streak from these refs (web/lib/points/logic.ts, streakDays).
+--
+--   New amounts (0014 had):  verified_activity 20 (30)   offline_week     10 (20)
+--                            first_meeting      5 (10)   impression_received 5 (10)
+--                            screen_time_drop  10 (15)
+--   Rows already paid keep their amount: points are never taken back.
 --
 -- Values and labels mirror web/lib/points/rewards.ts.
 --
 -- Same rules as 0014: awarded only by the SECURITY DEFINER functions here, idempotent per
--- (user_id, reason, ref), never taken back. private.award_activity_points is replaced by the 0014
--- body plus the two new awards, so the 0014 triggers pay them as activities get verified and
--- people confirm with the code. Past verified activities are backfilled at the end.
+-- (user_id, reason, ref), never taken back. award_activity_points, award_screen_time_drops and
+-- points_on_impression are replaced by their 0014 bodies with the new amounts (plus the two new
+-- awards in award_activity_points), so the 0014 triggers and refresh_my_points pay them. Past
+-- verified activities are backfilled at the end.
 
 -- ---------------------------------------------------------------------------
 -- point_events: the two new reasons. The amount rule from 0015 (only shop_purchase is negative)
@@ -57,8 +63,8 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- award_activity_points: 0014 unchanged (verified activity, offline week, first meeting), then
--- met_up and streak_day.
+-- award_activity_points: the 0014 rules (verified activity, offline week, first meeting) with the
+-- new amounts, then met_up and streak_day.
 -- ---------------------------------------------------------------------------
 create or replace function private.award_activity_points(p_activity uuid, p_user uuid default null)
 returns void
@@ -78,10 +84,10 @@ begin
     return;
   end if;
 
-  -- +30 for the activity. At most 3 activities a day count, so two people cannot farm points
+  -- +20 for the activity (0014: 30). At most 3 activities a day count, so two people cannot farm points
   -- by creating activities just to exchange codes.
   insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
-  select ap.user_id, 'verified_activity', 30, p_activity::text, p_activity, ap.confirmed_at
+  select ap.user_id, 'verified_activity', 20, p_activity::text, p_activity, ap.confirmed_at
     from public.activity_participants ap
    where ap.activity_id = p_activity
      and ap.confirmed_at is not null
@@ -96,18 +102,18 @@ begin
      ) < 3
   on conflict on constraint point_events_once do nothing;
 
-  -- +20 for the first verified outing of that week.
+  -- +10 for the first verified outing of that week (0014: 20).
   insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
-  select ap.user_id, 'offline_week', 20, private.iso_week(v_day), p_activity, ap.confirmed_at
+  select ap.user_id, 'offline_week', 10, private.iso_week(v_day), p_activity, ap.confirmed_at
     from public.activity_participants ap
    where ap.activity_id = p_activity
      and ap.confirmed_at is not null
      and (p_user is null or ap.user_id = p_user)
   on conflict on constraint point_events_once do nothing;
 
-  -- +10 for every person met for the first time (both confirmed, so both were there).
+  -- +5 for every person met for the first time (0014: 10; both confirmed, so both were there).
   insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
-  select x.user_id, 'first_meeting', 10, y.user_id::text, p_activity,
+  select x.user_id, 'first_meeting', 5, y.user_id::text, p_activity,
          greatest(x.confirmed_at, y.confirmed_at)
     from public.activity_participants x
     join public.activity_participants y
@@ -118,11 +124,11 @@ begin
      and (p_user is null or p_user in (x.user_id, y.user_id))
   on conflict on constraint point_events_once do nothing;
 
-  -- +5 for every person you met up with here, new or not (OC75). Only if this activity earned
+  -- +2 for every person you met up with here, new or not (OC75). Only if this activity earned
   -- verified_activity for you (the 3-a-day cap above), and at most 5 people per activity: the
   -- ones already paid plus the new ones, in the order they confirmed.
   insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
-  select c.user_id, 'met_up', 5, p_activity::text || ':' || c.other_id::text, p_activity, c.at
+  select c.user_id, 'met_up', 2, p_activity::text || ':' || c.other_id::text, p_activity, c.at
     from (
       select x.user_id, y.user_id as other_id, greatest(x.confirmed_at, y.confirmed_at) as at,
              row_number() over (partition by x.user_id
@@ -155,10 +161,10 @@ begin
          ) <= 5
   on conflict on constraint point_events_once do nothing;
 
-  -- Streak: once per day with an outing, +5 for each day in a row up to this one, at most +25
+  -- Streak: once per day with an outing, +2 for each day in a row up to this one, at most +10
   -- (OC75).
   insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
-  select ap.user_id, 'streak_day', least(5 * private.outing_streak(ap.user_id, v_day), 25),
+  select ap.user_id, 'streak_day', least(2 * private.outing_streak(ap.user_id, v_day), 10),
          to_char(v_day::timestamp, 'YYYY-MM-DD'), p_activity, ap.confirmed_at
     from public.activity_participants ap
    where ap.activity_id = p_activity
@@ -169,16 +175,87 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- award_screen_time_drops: 0014 unchanged except the amount, +10 (0014: 15) for each of the last
+-- 4 finished weeks with less phone time per day than the week before (4+ days of data in both).
+-- ---------------------------------------------------------------------------
+create or replace function private.award_screen_time_drops(p_user uuid, p_today date)
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  v_this_week date := date_trunc('week', p_today::timestamp)::date;
+  v_count     integer;
+begin
+  with days as (
+    select st.day, sum(st.minutes) as minutes
+      from public.screen_time_hourly st
+     where st.user_id = p_user
+       and st.day >= v_this_week - 35
+       and st.day < v_this_week
+     group by st.day
+  ), weeks as (
+    select date_trunc('week', d.day::timestamp)::date as week_start,
+           count(*) as days,
+           sum(d.minutes)::numeric / count(*) as per_day
+      from days d
+     group by 1
+  )
+  insert into public.point_events (user_id, reason, amount, ref)
+  select p_user, 'screen_time_drop', 10, private.iso_week(w.week_start)
+    from weeks w
+    join weeks prev on prev.week_start = w.week_start - 7
+   where w.week_start >= v_this_week - 28
+     and w.days >= 4
+     and prev.days >= 4
+     and w.per_day < prev.per_day
+  on conflict on constraint point_events_once do nothing;
+
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+comment on function public.refresh_my_points() is
+  'Awards +10 for each of the last 4 finished weeks with less phone time per day than the week '
+  'before (at least 4 days of data in both). Idempotent. Returns how many weeks were new.';
+
+-- ---------------------------------------------------------------------------
+-- points_on_impression: 0014 unchanged except the amount, +5 (0014: 10) for the receiver. The
+-- trigger from 0014 keeps calling it.
+-- ---------------------------------------------------------------------------
+create or replace function private.points_on_impression()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.point_events (user_id, reason, amount, ref, activity_id, created_at)
+  values (new.to_user, 'impression_received', 5,
+          new.activity_id::text || ':' || new.from_user::text, new.activity_id, new.created_at)
+  on conflict on constraint point_events_once do nothing;
+  return null;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Privileges. Same as 0014: the private helpers are not exposed; be explicit anyway.
 -- ---------------------------------------------------------------------------
-revoke all on function private.outing_streak(uuid, date)         from public, anon, authenticated;
-revoke all on function private.award_activity_points(uuid, uuid) from public, anon, authenticated;
-grant execute on function private.outing_streak(uuid, date)         to service_role;
-grant execute on function private.award_activity_points(uuid, uuid) to service_role;
+revoke all on function private.outing_streak(uuid, date)           from public, anon, authenticated;
+revoke all on function private.award_activity_points(uuid, uuid)   from public, anon, authenticated;
+revoke all on function private.award_screen_time_drops(uuid, date) from public, anon, authenticated;
+revoke all on function private.points_on_impression()              from public, anon, authenticated;
+grant execute on function private.outing_streak(uuid, date)           to service_role;
+grant execute on function private.award_activity_points(uuid, uuid)   to service_role;
+grant execute on function private.award_screen_time_drops(uuid, date) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- One-off backfill: past verified activities, oldest first, so each day's streak is counted with
--- the days before it. Rewards that already exist are skipped (on conflict do nothing).
+-- the days before it. Rewards that already exist are skipped (on conflict do nothing) and keep
+-- their old amount; only the new met_up and streak_day rows are added, at the new amounts.
 -- ---------------------------------------------------------------------------
 do $$
 declare
